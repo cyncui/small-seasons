@@ -1,6 +1,6 @@
 # Small Seasons controls
 
-keep controls at a fixed y position through hover, press, drag and drawer changes. use tone and opacity for feedback. keep any shadows faint and centered, with zero vertical offset.
+keep controls at a fixed y position through hover, press, drag and drawer changes. ease the paint drawer in and out, fading controls at the moving edge. respect Reduce Motion and allow immediate reversal. use tone and opacity for feedback. keep any shadows faint and centered, with zero vertical offset.
 
 use horizontal capsule thumbs on the time and paint sliders. keep native glass on all seven slider thumbs. keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
 

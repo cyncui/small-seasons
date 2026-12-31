@@ -1,4 +1,5 @@
 use super::*;
+use std::time::{Duration, Instant};
 
 const ESPRESSO: Color = rgb(0x2b231f);
 const IVORY: Color = rgb(0xfaf5eb);
@@ -8,6 +9,55 @@ const MENU_RADIUS: f32 = 16.;
 const TITLE_Y: f32 = 167.;
 const ACTION_Y: f32 = TITLE_Y + 110.;
 const ACTION_TEXT: f32 = 13.;
+const DRAWER_HEIGHT: f32 = 207.;
+const DRAWER_DURATION: Duration = Duration::from_millis(300);
+
+fn ease_in_out(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+#[derive(Default)]
+pub(super) struct Drawer {
+    pub open: bool,
+    started: Option<Instant>,
+}
+
+impl Drawer {
+    pub fn set(&mut self, open: bool) {
+        if open == self.open {
+            return;
+        }
+        // The menu runs on the main thread, where AppKit exposes Reduce Motion.
+        let reduced = unsafe { ss_reduce_motion() };
+        self.open = open;
+        self.started = (!reduced).then(|| {
+            let now = Instant::now();
+            // Mirror the timeline when a second click reverses the fade.
+            self.started.map_or(now, |start| {
+                now - DRAWER_DURATION.saturating_sub(now - start)
+            })
+        });
+    }
+
+    pub fn finish(&mut self) {
+        self.started = None;
+    }
+
+    fn reveal(&mut self, cx: &mut Cx) -> f32 {
+        let Some(start) = self.started else {
+            return if self.open { 1. } else { 0. };
+        };
+        let elapsed = start.elapsed();
+        if elapsed < DRAWER_DURATION {
+            cx.next_frame(&cx.entity::<Panel>());
+        } else {
+            self.finish();
+        }
+        let eased = ease_in_out(elapsed.div_duration_f32(DRAWER_DURATION));
+        if self.open { eased } else { 1. - eased }
+    }
+}
 
 const LANDSCAPES: [(&str, &str); 2] = [("cedar bank", "tree"), ("iris pond", "water.waves")];
 const WEATHER: [(&str, &str); 3] = [
@@ -220,7 +270,9 @@ impl View for Panel {
                 .active(|n| n.bg(ink.alpha(0.14)))
         };
         let sf = |s: &str, z: f32| symbol(s).size(z).color(ink);
-        let content_height = ACTION_Y + if self.editing { 257. } else { 50. };
+        let reveal = self.drawer.reveal(cx);
+        let drawer_height = (DRAWER_HEIGHT * reveal).round();
+        let content_height = ACTION_Y + 50. + drawer_height;
         let height = content_height
             + if self.wallpaper.message.is_empty() {
                 0.
@@ -235,7 +287,7 @@ impl View for Panel {
             .clip()
             .bg(base.alpha(if dark { 0.32 } else { 0.48 }))
             .on_key("tab", |s: &mut Panel, _, cx| {
-                let next = if s.editing {
+                let next = if s.drawer.open {
                     KNOBS
                         .iter()
                         .position(|name| cx.is_focused(name))
@@ -384,7 +436,7 @@ impl View for Panel {
                 TITLE_Y + 61.,
             ))
             .child(at(row().h(0.6).w(342).bg(line), 17., TITLE_Y + 95.));
-        let segment = |width: f32, selected: bool, content: Node| {
+        let segment = |width: f32, selected: f32, content: Node| {
             row()
                 .w(width)
                 .h(ACTION_HEIGHT)
@@ -397,8 +449,8 @@ impl View for Panel {
                         .justify_center()
                         .rounded_full()
                         .circular()
-                        .when(selected, |n| n.bg(line))
-                        .hover(|n| n.bg(ink.alpha(if selected { 0.19 } else { 0.08 }))),
+                        .bg(line.alpha(line.a * selected))
+                        .hover(|n| n.bg(ink.alpha(0.08 + 0.11 * selected))),
                 )
         };
         let controls = pill(
@@ -406,7 +458,7 @@ impl View for Panel {
                 .child(
                     segment(
                         84.,
-                        self.editing,
+                        reveal,
                         row()
                             .key("paint-fill")
                             .gap(6)
@@ -416,14 +468,14 @@ impl View for Panel {
                     )
                     .key("paint")
                     .ax(Role::Button)
-                    .ax_selected(self.editing)
-                    .on_click(|s: &mut Panel, _, _| s.editing = !s.editing),
+                    .ax_selected(self.drawer.open)
+                    .on_click(|s: &mut Panel, _, _| s.drawer.set(!s.drawer.open)),
                 )
                 .child(vline())
                 .child(choice(
                     segment(
                         57.,
-                        false,
+                        0.,
                         row()
                             .key("weather-fill")
                             .gap(4)
@@ -486,15 +538,19 @@ impl View for Panel {
         root = root
             .child(at(controls, 17., ACTION_Y))
             .child(at(reset, 214., ACTION_Y));
-        if self.editing {
-            root = root
-                .child(at(row().w(342).h(0.6).bg(line), 17., ACTION_Y + 46.))
-                .child(at(label("paint", 13.), 17., ACTION_Y + 59.))
+        if drawer_height > 0. {
+            let mut drawer = stack()
+                .w(376)
+                .h(drawer_height + 4.)
+                .clip()
+                .opacity(reveal)
+                .child(at(row().w(342).h(0.6).bg(line), 17., 0.))
+                .child(at(label("paint", 13.), 17., 13.))
                 .child(at(
                     pill(row().w(51).child(label("done", 12.)), 26., dark)
-                        .on_click(|s: &mut Panel, _, _| s.editing = false),
+                        .on_click(|s: &mut Panel, _, _| s.drawer.set(false)),
                     308.,
-                    ACTION_Y + 54.,
+                    8.,
                 ))
                 .child(at(
                     label("↺   reset", 12.).on_click(|s: &mut Panel, _, cx| {
@@ -502,22 +558,30 @@ impl View for Panel {
                         s.refresh(cx)
                     }),
                     250.,
-                    ACTION_Y + 60.,
+                    14.,
                 ));
             for (i, k) in KNOBS.iter().enumerate() {
-                let y = ACTION_Y + 87. + 26. * i as f32;
-                root = root
+                let y = 41. + 26. * i as f32;
+                // Fade the glass and its label together once both clear the moving edge.
+                let bottom = y + 17.;
+                if drawer_height <= bottom {
+                    break;
+                }
+                let fade =
+                    ease_in_out((drawer_height - bottom) / (DRAWER_HEIGHT - bottom).min(52.));
+                drawer = drawer
                     .child(at(
                         text(k)
                             .size(12)
                             .font(Font::postscript("OpenRunde-Regular"))
-                            .color(ink),
+                            .color(ink)
+                            .opacity(fade),
                         17.,
                         y + 5.,
                     ))
-                    .child(at(self.slider(i, cx), 100., y))
+                    .child(at(self.slider(i, cx).opacity(fade), 100., y))
                     .child(at(
-                        row().w(28).justify_end().child(
+                        row().w(28).justify_end().opacity(fade).child(
                             text((100. * r.levels[i]).round() as i32)
                                 .size(12)
                                 .font(sans.tabular())
@@ -527,6 +591,10 @@ impl View for Panel {
                         y + 5.,
                     ));
             }
+            if !self.drawer.open {
+                drawer = drawer.ax_hidden().child(row().absolute().inset(0).opaque());
+            }
+            root = root.child(at(drawer, 0., ACTION_Y + 46.));
         }
         root
     }

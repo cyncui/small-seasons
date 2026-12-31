@@ -4,6 +4,7 @@ mod check;
 mod panel;
 mod wallpaper;
 unsafe extern "C" {
+    fn ss_reduce_motion() -> bool;
     fn ss_render(
         pond: i32,
         day: i32,
@@ -63,7 +64,7 @@ struct Panel {
     current: Option<Request>,
     pixels: Option<Pixels>,
     busy: bool,
-    editing: bool,
+    drawer: panel::Drawer,
     dark: bool,
     renders: Cell<usize>,
     arrows: bool,
@@ -79,7 +80,7 @@ impl Panel {
             current: None,
             pixels: None,
             busy: false,
-            editing: false,
+            drawer: panel::Drawer::default(),
             dark: false,
             renders: Cell::new(0),
             arrows: false,
@@ -142,6 +143,8 @@ fn install(cx: &mut Cx) -> (StatusItemId, Slot) {
                 s.visible = open;
                 if open {
                     s.sync(cx);
+                } else {
+                    s.drawer.finish();
                 }
             });
         }
