@@ -1,6 +1,19 @@
 import Accelerate
 import AppKit
 
+// Coffee 0.1.2 places the system menu material beside its Metal host.
+@MainActor @_cdecl("ss_menu_radius")
+public func menuRadius(_ host: NSView, _ radius: Double) {
+  host.layer?.cornerRadius = radius
+  for view in host.superview?.subviews ?? [] where view !== host {
+    if #available(macOS 26, *), let glass = view as? NSGlassEffectView {
+      glass.cornerRadius = radius
+    } else if view is NSVisualEffectView {
+      view.layer?.cornerRadius = radius
+    }
+  }
+}
+
 @MainActor @_cdecl("ss_reduce_motion")
 public func reduceMotion() -> Bool {
   NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
