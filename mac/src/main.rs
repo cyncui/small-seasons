@@ -4,6 +4,7 @@ mod check;
 mod panel;
 mod wallpaper;
 unsafe extern "C" {
+    fn ss_menu_radius(host: *mut std::ffi::c_void, radius: f64);
     fn ss_reduce_motion() -> bool;
     fn ss_render(
         pond: i32,
@@ -138,6 +139,13 @@ fn install(cx: &mut Cx) -> (StatusItemId, Slot) {
     let listener = cx.new(());
     let state = slot.clone();
     cx.on_status_item_popover(id, &listener, move |_, open, cx| {
+        if open
+            && !cx.is_headless()
+            && let Some(w) = cx.status_item_popover_window(id)
+        {
+            // Coffee keeps the host alive while the popover is open.
+            unsafe { ss_menu_radius(cx.ns_view(w), panel::MENU_RADIUS.into()) };
+        }
         if let Some(p) = state.get() {
             p.update(cx, |s, cx| {
                 s.visible = open;

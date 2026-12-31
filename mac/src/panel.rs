@@ -4,8 +4,13 @@ use std::time::{Duration, Instant};
 const ESPRESSO: Color = rgb(0x2b231f);
 const IVORY: Color = rgb(0xfaf5eb);
 pub(super) const ACTION_HEIGHT: f32 = 34.;
-// Coffee 0.1.2 uses a 16 pt continuous curve for its system menu material.
-const MENU_RADIUS: f32 = 16.;
+const WIDTH: f32 = 376.;
+const TOOL_HEIGHT: f32 = 32.;
+const ACTION_INSET: f32 = 16.;
+const PRIMARY_WIDTH: f32 = 145.;
+pub(super) const MENU_RADIUS: f32 = ACTION_INSET + ACTION_HEIGHT / 2.;
+const TOOL_INSET: f32 = MENU_RADIUS - TOOL_HEIGHT / 2.;
+const FILL_INSET: f32 = 3.;
 const TITLE_Y: f32 = 167.;
 const ACTION_Y: f32 = TITLE_Y + 110.;
 const ACTION_TEXT: f32 = 13.;
@@ -192,6 +197,7 @@ impl Panel {
                         .w(travel * v + thumb_width / 2.)
                         .h(h)
                         .rounded_full()
+                        .circular()
                         .bg(if self.dark {
                             IVORY.alpha(0.78)
                         } else {
@@ -266,13 +272,14 @@ impl View for Panel {
         let tool = |content: Node| {
             button(content)
                 .rounded_full()
+                .circular()
                 .hover(|n| n.bg(ink.alpha(0.08)))
                 .active(|n| n.bg(ink.alpha(0.14)))
         };
         let sf = |s: &str, z: f32| symbol(s).size(z).color(ink);
         let reveal = self.drawer.reveal(cx);
         let drawer_height = (DRAWER_HEIGHT * reveal).round();
-        let content_height = ACTION_Y + 50. + drawer_height;
+        let content_height = ACTION_Y + ACTION_HEIGHT + ACTION_INSET + drawer_height;
         let height = content_height
             + if self.wallpaper.message.is_empty() {
                 0.
@@ -281,9 +288,10 @@ impl View for Panel {
             };
         let root = stack()
             .self_start()
-            .w(376)
+            .w(WIDTH)
             .h(height)
             .rounded(MENU_RADIUS)
+            .layer_corners()
             .clip()
             .bg(base.alpha(if dark { 0.32 } else { 0.48 }))
             .on_key("tab", |s: &mut Panel, _, cx| {
@@ -305,10 +313,10 @@ impl View for Panel {
         let root = if let Some(a) = self.pixels.as_ref() {
             root.child(
                 stack()
-                    .w(376)
+                    .w(WIDTH)
                     .h(TITLE_Y + 42.)
                     .fade_edges(0., 0., 142., 0.)
-                    .child(image(a).w(376).h(243).absolute()),
+                    .child(image(a).w(WIDTH).h(243).absolute()),
             )
         } else {
             root
@@ -326,7 +334,7 @@ impl View for Panel {
                 .child(sf(place_icon, 13.))
                 .child(label(place, 13.))
                 .child(sf("chevron.down", 10.)),
-            32.,
+            TOOL_HEIGHT,
             toolbar_tint,
         );
         let selector = choice(
@@ -338,28 +346,29 @@ impl View for Panel {
                 s.req.pond = i == 1;
             },
         );
-        let vline = || row().w(0.7).h(15).bg(line);
+        let vline = || row().w(1).h(15).bg(line);
         let icon = |s: &str, title: &str| {
             tool(sf(s, 14.))
-                .w(34)
-                .h(32)
+                .w(35)
+                .h(TOOL_HEIGHT)
                 .items_center()
                 .justify_center()
-                .rounded_full()
                 .label(title)
                 .tooltip(title)
         };
         let menu = glass(
             icon("ellipsis", "more")
-                .w(32)
+                .w(TOOL_HEIGHT)
                 .on_click(|s: &mut Panel, _, cx| s.more(cx)),
-            32.,
+            TOOL_HEIGHT,
             toolbar_tint,
         )
         .key("menu");
-        let root = root
-            .child(at(selector, 13., 13.))
-            .child(at(menu, 331., 13.));
+        let root = root.child(at(selector, TOOL_INSET, TOOL_INSET)).child(at(
+            menu,
+            WIDTH - TOOL_INSET - TOOL_HEIGHT,
+            TOOL_INSET,
+        ));
         let arrow = |left: bool| {
             icon(
                 if left {
@@ -412,7 +421,7 @@ impl View for Panel {
                         .child(arrow(true))
                         .child(vline())
                         .child(arrow(false)),
-                    32.,
+                    TOOL_HEIGHT,
                     dark,
                 ),
                 288.,
@@ -440,7 +449,7 @@ impl View for Panel {
             row()
                 .w(width)
                 .h(ACTION_HEIGHT)
-                .p(3)
+                .p(FILL_INSET)
                 .active(|n| n.opacity(0.75))
                 .child(
                     content
@@ -503,7 +512,7 @@ impl View for Panel {
                     .child(label(title, ACTION_TEXT).color(fg)),
             )
             .key("primary")
-            .w(145)
+            .w(PRIMARY_WIDTH)
             .hover(|n| n.bg(ink.alpha(0.84)))
             .active(|n| n.bg(ink.alpha(0.74)))
             .label(title)
@@ -535,12 +544,14 @@ impl View for Panel {
                 content_height,
             ));
         }
-        root = root
-            .child(at(controls, 17., ACTION_Y))
-            .child(at(reset, 214., ACTION_Y));
+        root = root.child(at(controls, ACTION_INSET, ACTION_Y)).child(at(
+            reset,
+            WIDTH - ACTION_INSET - PRIMARY_WIDTH,
+            ACTION_Y,
+        ));
         if drawer_height > 0. {
             let mut drawer = stack()
-                .w(376)
+                .w(WIDTH)
                 .h(drawer_height + 4.)
                 .clip()
                 .opacity(reveal)

@@ -140,13 +140,24 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     assert_eq!(thumbs.count(), if editing { 6 } else { 0 });
     let menu = driver.anchor("menu").unwrap();
     assert_eq!((menu.w, menu.h), (32., 32.));
+    let landscape = driver.anchor("landscape").unwrap();
+    let radius = panel::MENU_RADIUS;
+    assert_eq!(landscape.x + landscape.h / 2., radius);
+    assert_eq!(landscape.y + landscape.h / 2., radius);
+    assert_eq!(376. - menu.x - menu.w / 2., radius);
+    assert_eq!(menu.y + menu.h / 2., radius);
+    if !editing {
+        let primary = driver.anchor("primary").unwrap();
+        let paint = driver.anchor("paint").unwrap();
+        assert_eq!(paint.x + paint.h / 2., radius);
+        assert_eq!(376. - primary.x - primary.w + primary.h / 2., radius);
+        assert_eq!(327. - primary.y - primary.h / 2., radius);
+    }
     let shot = driver.pixels();
     let alpha = |x, y| shot.bgra[((y * shot.width + x) * 4 + 3) as usize];
     let tint = alpha(shot.width / 2, shot.height - 4);
     assert!((1..128).contains(&tint), "menu tint obscures system glass");
-    // The diagonal edge of Coffee’s 16 pt menu lies between 2 and 7 pt.
-    // A square surface covers both samples. An oversized cutout exposes both.
-    for (inset, covered) in [(2, false), (7, true)] {
+    for (inset, covered) in [(6, false), (12, true)] {
         let d = inset * shot.width / 376;
         for x in [d, shot.width - 1 - d] {
             for y in [d, shot.height - 1 - d] {
