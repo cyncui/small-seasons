@@ -135,7 +135,7 @@ fn install(cx: &mut Cx) -> (StatusItemId, Slot) {
     let id = cx.status_item(
         StatusItem::new()
             .square()
-            .symbol("leaf.circle", "Small Seasons")
+            .symbol("leaf", "Small Seasons")
             .system_menu(),
         move |cx, id| {
             let panel = cx.new(Panel::new(id));

@@ -8,7 +8,7 @@ run `./build.sh check` for the signed test build, Rust format and Clippy checks,
 
 ## using the menu
 
-the circled leaf opens the painting at local time. click the landscape to switch between cedar bank and iris pond. thumbnails and arrows preview a season. the time slider and weather button simulate light and weather. reset preview returns to the clock and keeps paint adjustments. cancel discards edits.
+the menu bar leaf opens the painting at local time. click the landscape to switch between cedar bank and iris pond. thumbnails and arrows preview a season. the time slider and weather button simulate light and weather. reset preview returns to the clock and keeps paint adjustments. cancel discards edits.
 
 set wallpaper applies the recipe to the primary display. it refreshes about every 15 minutes while the app runs and on wake and clock changes. pause holds the last frame. if you change the desktop manually the app stops updating it. the ellipsis offers restore when the previous file is readable. quitting leaves the current image in place. simulated weather is preview only.
 
