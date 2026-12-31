@@ -1,0 +1,64 @@
+:root{--page:#f8f6ef;--ink:#222e27;--quiet:#575e54;--line:#d1d2c7;--soft:#ebeae0;--active:#314c3d;--on:#f8f6ef;--ring:#0476ac;--type:"Iowan Old Style",Georgia,serif;--space:clamp(20px,3.1vw,64px);font:15px/1.4 -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--page)}
+@media(prefers-color-scheme:dark){:root{--page:#171a17;--ink:#f8f6ef;--quiet:#c2c6ba;--line:#495045;--soft:#293129;--active:#d4e3c9;--on:#1e291e;--ring:#91daff;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p{margin:0}
+body{display:grid;place-items:center;min-height:100svh}
+main{display:grid;grid-template-columns:clamp(268px,20vw,350px) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:var(--space);width:100%;max-width:1920px;padding:clamp(18px,3vh,40px) var(--space)}
+header{padding:0 0 18px}
+h1,h2{font:400 clamp(2.1rem,3.2vw,3.7rem)/1.08 var(--type);letter-spacing:-.05em}
+h1{margin-bottom:17px}
+h2{font-size:clamp(1.55rem,2.2vw,2.6rem);margin-top:4px}
+button,a,select{cursor:pointer;font:inherit;color:inherit}
+button,select{background:none;border:0;min-height:44px;padding:0 14px;border-radius:5px}
+button:hover,nav button[aria-pressed=true]{background:var(--soft)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.choice{display:grid;grid-template-columns:1fr 1fr}
+.choice,#compare,select{box-shadow:0 0 0 1px var(--line) inset;border-radius:6px}
+.choice button[aria-pressed=true],#compare[aria-pressed=true]{background:var(--active);color:var(--on)}
+nav{display:grid;gap:4px}
+nav button{display:flex;align-items:center;gap:13px;padding:6px;text-align:left;font:1.12rem/1.12 var(--type);letter-spacing:-.017em}
+nav button[aria-pressed=true]{box-shadow:inset 2px 0 var(--active)}
+nav b{display:block;font:400 .8rem/1.4 -apple-system,system-ui,sans-serif;color:var(--quiet);margin-bottom:3px;letter-spacing:.02em}
+nav img{width:27%;aspect-ratio:1.46;object-fit:cover}
+small{display:block;font-size:.78rem;color:var(--quiet);margin-top:18px}
+a{text-underline-offset:4px}
+section{grid-row:1/3;grid-column:2;align-self:center;width:100%;max-width:calc((100svh - 180px)*1.5464);min-width:min(100%,680px);justify-self:center}
+#art{position:relative;aspect-ratio:2400/1552;background:var(--soft);overflow:hidden;--cut:50%}
+#art img,#divider,#error{position:absolute;inset:0;width:100%;height:100%}
+#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#bar{position:absolute;left:var(--cut);height:100%;width:2px;background:white;box-shadow:0 0 4px #0006}
+#bar:after{content:"‹　›";font:22px/1 Georgia;position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:white;color:#223127;box-shadow:0 1px 4px #0003}
+#divider{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#art:has(input:focus-visible){outline:3px solid var(--ring);outline-offset:4px}
+#error{display:grid;place-items:center;background:var(--soft);padding:18px}
+.foot,.actions,#pair{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.foot{margin-top:18px}
+#meta{color:var(--quiet);font-size:.91rem}
+#meta span{letter-spacing:.12em}
+#pair{padding-top:12px}
+label{display:flex;gap:10px;align-items:center;min-width:0;color:var(--quiet);max-width:49%}
+select{min-width:0;width:100%;color:var(--ink)}
+.actions{flex-shrink:0;gap:16px}
+#save{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:960px){
+ body{display:block}
+ main{display:block;padding:18px;max-width:760px;margin:auto}
+ header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+ h1{margin:0}section{max-width:none}
+ .foot{margin:12px 0 18px;flex-wrap:wrap}
+ nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ nav button{gap:8px;font-size:1rem;overflow-wrap:anywhere}
+ nav img{width:30%}
+ small{margin:20px 0}
+ #pair label{display:block;font-size:.85rem}
+}
+@media(max-width:485px){
+ .choice,.actions,#caption{width:100%}
+ nav img{width:33%}
+ #compare{min-width:42%}
+ .foot{gap:10px}
+ h1{font-size:1.95rem}
+ main{padding:14px}
+ header{gap:12px;padding-bottom:12px}
+}

@@ -2,6 +2,8 @@
 
 a macOS menu bar app built with [Coffee](https://instant.coffee). the wallpaper follows local daylight and the 72 Japanese microseasons.
 
+![cedar bank and iris pond in spring, summer, autumn and winter](four-seasons.jpg)
+
 ## paint the landscapes
 
 use Python 3.13 from the repository root.
@@ -11,4 +13,8 @@ python3.13 -m venv .venv
 .venv/bin/python -m pip install -r paintings/requirements.txt
 cd paintings
 ../.venv/bin/python -m unittest
+../.venv/bin/python build_seasons.py
+open dist/seasons/index.html
 ```
+
+choose a landscape and use the arrow keys to move through its eight paintings. select compare to drag the divider between two seasons. the gallery works offline.
