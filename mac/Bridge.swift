@@ -1,6 +1,11 @@
 import Accelerate
 import AppKit
 
+@MainActor @_cdecl("ss_reduce_motion")
+public func reduceMotion() -> Bool {
+  NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+}
+
 @_cdecl("ss_render")
 public func render(
   _ pond: Int32, _ day: Int32, _ minute: Int32, _ sky: Int32,

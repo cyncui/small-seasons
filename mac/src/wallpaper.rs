@@ -64,7 +64,7 @@ impl Panel {
 
     pub fn cancel(&mut self, cx: &mut Cx) {
         (self.req.pond, self.req.levels) = self.wallpaper.recipe();
-        self.editing = false;
+        self.drawer.set(false);
         self.now(cx);
     }
 

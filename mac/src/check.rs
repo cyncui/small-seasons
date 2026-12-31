@@ -109,6 +109,19 @@ fn check_segments(cx: &mut Cx, w: WindowId) {
     }
 }
 
+fn click_drawer(cx: &mut Cx, w: WindowId, x: f32, y: f32, height: f32) {
+    let mut d = cx.driver(w);
+    let before = d.frames_drawn();
+    d.click(x, y);
+    let frames = d.frames_drawn() - before;
+    if !unsafe { ss_reduce_motion() } {
+        assert!(frames > 3, "paint drawer jumped to its final height");
+    }
+    assert_eq!(d.settle(), 0, "paint drawer kept redrawing");
+    drop(d);
+    assert_eq!(cx.window_frame(w).h, height);
+}
+
 fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     check_segments(cx, w);
     let mut driver = cx.driver(w);
@@ -211,8 +224,8 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).key("left");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.minute, minute - 15);
-    cx.driver(w).click(paint.x + paint.w / 2., paint.y + 1.);
-    assert!(p.read(cx).editing);
+    click_drawer(cx, w, paint.x + paint.w / 2., paint.y + 1., 534.);
+    assert!(p.read(cx).drawer.open);
     check_material(cx, w, true);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
@@ -250,8 +263,7 @@ pub(super) fn run(cx: &mut Cx) {
     check_material(cx, w, true);
     cx.driver(w).shot("frames/coffee-mist.png");
     assert_eq!(cx.window_frame(w).h, 534.);
-    cx.driver(w).click(332., 345.);
-    assert_eq!(cx.window_frame(w).h, 327.);
+    click_drawer(cx, w, 332., 345., 327.);
     check_material(cx, w, false);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
@@ -261,7 +273,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 232);
-    assert!(!p.read(cx).editing);
+    assert!(!p.read(cx).drawer.open);
     cx.driver(w).click(273., action_y);
     settle(cx, w, p);
     assert!(!p.read(cx).sampling && p.read(cx).wallpaper.saved.is_none());
