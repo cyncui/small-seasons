@@ -18,3 +18,15 @@ open dist/seasons/index.html
 ```
 
 choose a landscape and use the arrow keys to move through its eight paintings. select compare to drag the divider between two seasons. the gallery works offline.
+
+## run the menu bar app
+
+on Apple silicon with Xcode and Rust installed, run these commands from the repository root after painting the landscapes.
+
+```sh
+./mac/build.sh check
+./mac/build.sh
+open "mac/.build/Small Seasons.app"
+```
+
+the checks use simulated displays. opening the app leaves your wallpaper alone until you select set wallpaper. see [the menu guide](mac/README.md) for paint controls, automatic updates and restoring your previous wallpaper.

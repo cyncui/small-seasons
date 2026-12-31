@@ -1,0 +1,8 @@
+[package]
+name = "small-seasons"
+version = "0.5.2"
+edition = "2024"
+publish = false
+
+[dependencies]
+instant-coffee = "=0.1.2"
