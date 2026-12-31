@@ -119,7 +119,7 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     );
     let thumbs = tree
         .lines()
-        .filter(|line| line.contains("native Glass") && line.contains("14×14"));
+        .filter(|line| line.contains("native Glass { radius: 5.0,") && line.contains("14×14"));
     assert_eq!(thumbs.count(), if editing { 6 } else { 0 });
     let menu = driver.anchor("menu").unwrap();
     assert_eq!((menu.w, menu.h), (32., 32.));
