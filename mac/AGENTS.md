@@ -9,3 +9,5 @@ use deep brown or warm off-black and ivory for interface elements. avoid pure bl
 use Coffee and Rust for the macOS app and all new interface work. keep one app target. Swift is for the painting engine and native services behind the bridge.
 
 use the plain leaf in the macOS menu bar. keep the top-right menu to a single circular control. preserve the continuous menu corners and native glass with the paint drawer open and closed.
+
+use downward chevrons only for controls that open menus. show the current choice and keep it unchanged on dismissal.

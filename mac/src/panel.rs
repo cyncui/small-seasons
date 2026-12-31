@@ -7,6 +7,13 @@ pub(super) const ACTION_HEIGHT: f32 = 34.;
 const MENU_RADIUS: f32 = 16.;
 const ACTION_TEXT: f32 = 13.;
 
+const LANDSCAPES: [(&str, &str); 2] = [("cedar bank", "tree"), ("iris pond", "water.waves")];
+const WEATHER: [(&str, &str); 3] = [
+    ("clear", "sun.max"),
+    ("mist", "cloud.fog"),
+    ("rain", "cloud.rain"),
+];
+
 const KNOBS: [&str; 6] = [
     "pigment",
     "paper",
@@ -34,6 +41,38 @@ fn glass(n: Node, height: f32, tint: Color) -> Node {
 fn pill(n: Node, height: f32, dark: bool) -> Node {
     glass(n, height, if dark { ESPRESSO } else { IVORY }.alpha(0.12))
 }
+
+fn choice(
+    control: Node,
+    key: &'static str,
+    options: &'static [(&str, &str)],
+    selected: usize,
+    choose: fn(&mut Panel, usize),
+) -> Node {
+    control
+        .key(key)
+        .ax(Role::PopUpButton)
+        .label(key)
+        .ax_value(options[selected].0)
+        .on_click(move |_: &mut Panel, _, cx| {
+            let Some(anchor) = cx.anchor(key) else { return };
+            let panel = cx.entity::<Panel>();
+            let mut menu = Menu::new(key).as_pop_up_button();
+            for (i, &(title, icon)) in options.iter().enumerate() {
+                menu = menu
+                    .item(title, "", &panel, move |s, _, cx| {
+                        if i != selected {
+                            choose(s, i);
+                            s.refresh(cx);
+                        }
+                    })
+                    .icon(icon)
+                    .checked(&panel, move |_| i == selected);
+            }
+            cx.pop_up_menu(menu, anchor, Some(selected));
+        })
+}
+
 impl Panel {
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
@@ -215,7 +254,7 @@ impl View for Panel {
         } else {
             root
         };
-        let place = if r.pond { "iris pond" } else { "cedar bank" };
+        let (place, place_icon) = LANDSCAPES[r.pond as usize];
         let toolbar_tint = if dark {
             ESPRESSO.alpha(0.42)
         } else {
@@ -225,18 +264,21 @@ impl View for Panel {
             row()
                 .px(12)
                 .gap(7)
-                .child(sf(if r.pond { "water.waves" } else { "tree" }, 13.))
+                .child(sf(place_icon, 13.))
                 .child(label(place, 13.))
                 .child(sf("chevron.down", 10.)),
             32.,
             toolbar_tint,
-        )
-        .key("landscape")
-        .label("switch landscape")
-        .on_click(|s: &mut Panel, _, cx| {
-            s.req.pond = !s.req.pond;
-            s.refresh(cx)
-        });
+        );
+        let selector = choice(
+            selector,
+            "landscape",
+            &LANDSCAPES,
+            r.pond as usize,
+            |s, i| {
+                s.req.pond = i == 1;
+            },
+        );
         let vline = || row().w(0.7).h(15).bg(line);
         let icon = |s: &str, title: &str| {
             tool(sf(s, 14.))
@@ -423,28 +465,26 @@ impl View for Panel {
                     .on_click(|s: &mut Panel, _, _| s.editing = !s.editing),
                 )
                 .child(vline())
-                .child(
+                .child(choice(
                     tool(
                         row()
                             .items_center()
                             .gap(6)
-                            .child(sf(
-                                ["sun.max", "cloud.fog", "cloud.rain"][r.sky as usize],
-                                15.,
-                            ))
+                            .child(sf(WEATHER[r.sky as usize].1, 15.))
                             .child(sf("chevron.down", 9.)),
                     )
                     .w(46)
                     .h(ACTION_HEIGHT)
                     .items_center()
-                    .justify_center()
-                    .label("cycle weather")
-                    .on_click(|s: &mut Panel, _, cx| {
+                    .justify_center(),
+                    "weather",
+                    &WEATHER,
+                    r.sky as usize,
+                    |s, i| {
                         s.sampling = true;
-                        s.req.sky = (s.req.sky + 1) % 3;
-                        s.refresh(cx)
-                    }),
-                ),
+                        s.req.sky = i as i32;
+                    },
+                )),
             ACTION_HEIGHT,
             dark,
         );
