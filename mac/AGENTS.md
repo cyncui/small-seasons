@@ -2,7 +2,7 @@
 
 keep controls at a fixed y position through hover, press, drag and drawer changes. use tone and opacity for feedback. keep any shadows faint and centered, with zero vertical offset.
 
-use horizontal capsule thumbs on the time and paint sliders. keep native glass on all six paint thumbs. keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
+use horizontal capsule thumbs on the time and paint sliders. keep native glass on all seven slider thumbs. keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
 
 use deep brown or warm off-black and ivory for interface elements. avoid pure black and white. use Espresserif Variable for season titles and Open Runde for sans-serif labels. keep paint and the primary action at the same full height. inset the hover and selected fills for paint and weather by 3 pt inside their hit areas.
 
@@ -12,4 +12,4 @@ use the plain leaf in the macOS menu bar. keep the top-right menu to a single ci
 
 use downward chevrons only for controls that open menus. open each dropdown below its control, with the current choice checked. dismissal leaves the choice unchanged.
 
-show one painting in the popover. use the arrows to preview other microseasons and keep thumbnails in the gallery.
+fade one painting into the native menu glass. use the arrows to preview other microseasons and keep thumbnails in the gallery.

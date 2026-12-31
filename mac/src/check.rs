@@ -115,7 +115,11 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     let tree = driver.tree(None);
     assert_eq!(
         tree.matches("native Glass").count(),
-        if editing { 12 } else { 5 }
+        if editing { 13 } else { 6 }
+    );
+    assert!(
+        tree.lines()
+            .any(|line| line.contains("native Glass { radius: 8.5,") && line.contains("30×17"))
     );
     let thumbs = tree
         .lines()
@@ -124,14 +128,16 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     let menu = driver.anchor("menu").unwrap();
     assert_eq!((menu.w, menu.h), (32., 32.));
     let shot = driver.pixels();
+    let alpha = |x, y| shot.bgra[((y * shot.width + x) * 4 + 3) as usize];
+    let tint = alpha(shot.width / 2, shot.height - 4);
+    assert!((1..128).contains(&tint), "menu tint obscures system glass");
     // The diagonal edge of Coffee’s 16 pt menu lies between 2 and 7 pt.
     // A square surface covers both samples. An oversized cutout exposes both.
     for (inset, covered) in [(2, false), (7, true)] {
         let d = inset * shot.width / 376;
         for x in [d, shot.width - 1 - d] {
             for y in [d, shot.height - 1 - d] {
-                let alpha = shot.bgra[((y * shot.width + x) * 4 + 3) as usize];
-                assert_eq!(alpha > 128, covered, "corner at {x},{y}, alpha {alpha}");
+                assert_eq!(alpha(x, y) > tint / 2, covered, "corner at {x},{y}");
             }
         }
     }
@@ -155,6 +161,8 @@ pub(super) fn run(cx: &mut Cx) {
     assert_eq!(paint.h, panel::ACTION_HEIGHT);
     assert_eq!((paint.y, paint.h), (reset.y, reset.h));
     let time = d.anchor("time").unwrap();
+    let time_y = time.y + time.h / 2.;
+    let action_y = reset.y + reset.h / 2.;
     let frames = d.frames_drawn();
     for _ in 0..15 {
         d.settle();
@@ -176,7 +184,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert!(p.read(cx).req.pond);
-    cx.driver(w).click(340., 234.);
+    cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 92);
     assert_eq!(cx.driver(w).anchor("time"), Some(time));
@@ -193,10 +201,10 @@ pub(super) fn run(cx: &mut Cx) {
     assert!(open_menu(cx, w, "weather").contains("mist  ✓"));
     cx.driver(w).key("escape");
     for (x, minute) in [(47., 0), (285., 1439)] {
-        cx.driver(w).click(x, 280.);
+        cx.driver(w).click(x, time_y);
         assert_eq!(p.read(cx).req.minute, minute);
     }
-    cx.driver(w).drag(pt(70., 280.), pt(249., 280.), 22);
+    cx.driver(w).drag(pt(70., time_y), pt(249., time_y), 22);
     settle(cx, w, p);
     let minute = p.read(cx).req.minute;
     assert!(minute > 1200);
@@ -214,11 +222,11 @@ pub(super) fn run(cx: &mut Cx) {
     settle(cx, w, p);
     assert!((p.read(cx).req.levels[0] - 0.55).abs() < 1e-6);
     for (x, level) in [(101., 0.), (324., 1.)] {
-        cx.driver(w).click(x, 420.);
+        cx.driver(w).click(x, 376.);
         assert_eq!(p.read(cx).req.levels[0], level);
     }
     for i in 0..6 {
-        let y = 420. + 26. * i as f32;
+        let y = 376. + 26. * i as f32;
         cx.driver(w).drag(pt(203., y), pt(267., y), 6);
         settle(cx, w, p);
     }
@@ -241,39 +249,39 @@ pub(super) fn run(cx: &mut Cx) {
     }
     check_material(cx, w, true);
     cx.driver(w).shot("frames/coffee-mist.png");
-    assert_eq!(cx.window_frame(w).h, 578.);
-    cx.driver(w).click(332., 389.);
-    assert_eq!(cx.window_frame(w).h, 371.);
+    assert_eq!(cx.window_frame(w).h, 534.);
+    cx.driver(w).click(332., 345.);
+    assert_eq!(cx.window_frame(w).h, 327.);
     check_material(cx, w, false);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
-    cx.driver(w).click(305., 234.);
+    cx.driver(w).click(305., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 227);
-    cx.driver(w).click(340., 234.);
+    cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 232);
     assert!(!p.read(cx).editing);
-    cx.driver(w).click(273., 338.);
+    cx.driver(w).click(273., action_y);
     settle(cx, w, p);
     assert!(!p.read(cx).sampling && p.read(cx).wallpaper.saved.is_none());
     assert_eq!(p.read(cx).req.levels[0], 0.73);
     assert_eq!(p.read(cx).action().1, "set wallpaper");
     check_action_contrast(cx, w);
     cx.driver(w).shot("frames/now.png");
-    cx.driver(w).click(273., 338.);
+    cx.driver(w).click(273., action_y);
     assert_eq!(p.read(cx).action().1, "pause updates");
-    cx.driver(w).click(273., 338.);
+    cx.driver(w).click(273., action_y);
     assert_eq!(p.read(cx).action().1, "resume updates");
     cx.driver(w).shot("frames/paused.png");
     p.update(cx, |s, _| {
         s.wallpaper.message = "the desktop changed. automatic updates have stopped.".into()
     });
     cx.driver(w).settle();
-    assert_eq!(cx.window_frame(w).h, 423.);
-    cx.driver(w).click(342., 387.);
+    assert_eq!(cx.window_frame(w).h, 379.);
+    cx.driver(w).click(342., 343.);
     assert!(p.read(cx).wallpaper.message.is_empty());
-    cx.driver(w).click(340., 234.);
+    cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert!(p.read(cx).sampling);
     cx.driver(w).key("escape");

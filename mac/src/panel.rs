@@ -5,6 +5,8 @@ const IVORY: Color = rgb(0xfaf5eb);
 pub(super) const ACTION_HEIGHT: f32 = 34.;
 // Coffee 0.1.2 uses a 16 pt continuous curve for its system menu material.
 const MENU_RADIUS: f32 = 16.;
+const TITLE_Y: f32 = 167.;
+const ACTION_Y: f32 = TITLE_Y + 110.;
 const ACTION_TEXT: f32 = 13.;
 
 const LANDSCAPES: [(&str, &str); 2] = [("cedar bank", "tree"), ("iris pond", "water.waves")];
@@ -147,7 +149,7 @@ impl Panel {
                         }),
                 )
         };
-        let ink = if self.dark && !clock { IVORY } else { ESPRESSO };
+        let ink = if self.dark { IVORY } else { ESPRESSO };
         let handle = row()
             .w(thumb_width)
             .h(thumb_height)
@@ -159,11 +161,7 @@ impl Panel {
             .when(cx.is_focused(key) && self.arrows, |n| {
                 n.child(row().w(5).h(5).rounded_full().bg(ink))
             });
-        let handle = if clock {
-            handle.bg(IVORY)
-        } else {
-            glass_surface(handle.bg(glass_tint(self.dark)), thumb_height / 2.)
-        };
+        let handle = glass_surface(handle.bg(glass_tint(self.dark)), thumb_height / 2.);
         stack()
             .key(key)
             .w(width)
@@ -209,9 +207,8 @@ impl View for Panel {
         } else {
             (ESPRESSO, IVORY)
         };
-        let sub = ink.alpha(0.78);
+        let sub = ink.alpha(if dark { 0.80 } else { 0.92 });
         let base = if dark { rgb(0x383330) } else { rgb(0xf3eee6) };
-        let backing = base.alpha(if dark { 0.84 } else { 0.78 });
         let line = ink.alpha(if dark { 0.16 } else { 0.14 });
         let sans = Font::postscript("OpenRunde-Medium");
         let serif = Font::postscript("EspresserifVariable-Medium");
@@ -223,12 +220,12 @@ impl View for Panel {
                 .active(|n| n.bg(ink.alpha(0.14)))
         };
         let sf = |s: &str, z: f32| symbol(s).size(z).color(ink);
-        let content_height = if self.editing { 578 } else { 371 };
+        let content_height = ACTION_Y + if self.editing { 257. } else { 50. };
         let height = content_height
             + if self.wallpaper.message.is_empty() {
-                0
+                0.
             } else {
-                52
+                52.
             };
         let root = stack()
             .self_start()
@@ -236,17 +233,7 @@ impl View for Panel {
             .h(height)
             .rounded(MENU_RADIUS)
             .clip()
-            // Keep the fade flush with the art while letting the system menu
-            // material show through below it in both drawer states.
-            .bg_gradient(Gradient::linear(
-                180.,
-                &[
-                    (0., base),
-                    (286. / height as f32, base),
-                    (360. / height as f32, backing),
-                    (1., backing),
-                ],
-            ))
+            .bg(base.alpha(if dark { 0.32 } else { 0.48 }))
             .on_key("tab", |s: &mut Panel, _, cx| {
                 let next = if s.editing {
                     KNOBS
@@ -264,15 +251,21 @@ impl View for Panel {
             })
             .on_key("cmd-q", |_: &mut Panel, _, cx| cx.quit());
         let root = if let Some(a) = self.pixels.as_ref() {
-            root.child(image(a).w(376).h(286.))
+            root.child(
+                stack()
+                    .w(376)
+                    .h(TITLE_Y + 42.)
+                    .fade_edges(0., 0., 142., 0.)
+                    .child(image(a).w(376).h(243).absolute()),
+            )
         } else {
             root
         };
         let (place, place_icon) = LANDSCAPES[r.pond as usize];
         let toolbar_tint = if dark {
-            ESPRESSO.alpha(0.42)
+            ESPRESSO.alpha(0.30)
         } else {
-            IVORY.alpha(0.20)
+            IVORY.alpha(0.14)
         };
         let selector = glass(
             row()
@@ -313,15 +306,6 @@ impl View for Panel {
         )
         .key("menu");
         let root = root
-            .child(row().w(376).h(286).bg_gradient(Gradient::linear(
-                180.,
-                &[
-                    (0.44, base.alpha(0.)),
-                    (0.55, base.alpha(0.16)),
-                    (0.76, base.alpha(0.82)),
-                    (0.97, base),
-                ],
-            )))
             .child(at(selector, 13., 13.))
             .child(at(menu, 331., 13.));
         let arrow = |left: bool| {
@@ -354,7 +338,7 @@ impl View for Panel {
                     .w(260)
                     .truncate(),
                 17.,
-                211.,
+                TITLE_Y,
             ))
             .child(at(
                 text(format!(
@@ -367,7 +351,7 @@ impl View for Panel {
                 .font(sans)
                 .color(sub),
                 17.,
-                242.,
+                TITLE_Y + 31.,
             ))
             .child(at(
                 pill(
@@ -380,7 +364,7 @@ impl View for Panel {
                     dark,
                 ),
                 288.,
-                218.,
+                TITLE_Y + 7.,
             ));
         let sun = match r.minute / 60 {
             5..=7 => "sunrise.fill",
@@ -389,17 +373,17 @@ impl View for Panel {
             _ => "moon.stars.fill",
         };
         root = root
-            .child(at(sf(sun, 14.).color(sub), 19., 273.))
-            .child(at(self.slider(6, cx), 46., 268.))
+            .child(at(sf(sun, 14.).color(sub), 19., TITLE_Y + 62.))
+            .child(at(self.slider(6, cx), 46., TITLE_Y + 57.))
             .child(at(
                 row()
                     .w(64)
                     .justify_end()
                     .child(text(&meta[3]).size(13).font(sans.tabular()).color(ink)),
                 295.,
-                272.,
+                TITLE_Y + 61.,
             ))
-            .child(at(row().h(0.6).w(342).bg(line), 17., 306.));
+            .child(at(row().h(0.6).w(342).bg(line), 17., TITLE_Y + 95.));
         let segment = |width: f32, selected: bool, content: Node| {
             row()
                 .w(width)
@@ -468,12 +452,12 @@ impl View for Panel {
             )
             .key("primary")
             .w(145)
-            .hover(|n| n.bg(ink.alpha(0.87)))
-            .active(|n| n.bg(ink.alpha(0.81)))
+            .hover(|n| n.bg(ink.alpha(0.84)))
+            .active(|n| n.bg(ink.alpha(0.74)))
             .label(title)
             .on_click(|s: &mut Panel, _, cx| s.primary(cx)),
             ACTION_HEIGHT,
-            ink.alpha(0.94),
+            ink.alpha(0.78),
         );
         if self.edited() {
             root = root.child(at(
@@ -485,7 +469,7 @@ impl View for Panel {
                     .justify_center()
                     .on_click(|s: &mut Panel, _, cx| s.cancel(cx)),
                 161.,
-                321.,
+                ACTION_Y,
             ));
         }
         if !self.wallpaper.message.is_empty() {
@@ -496,21 +480,21 @@ impl View for Panel {
                     .child(label(&self.wallpaper.message, 12.).w(300))
                     .child(icon("xmark", "dismiss").on_click(|s: &mut Panel, _, cx| s.dismiss(cx))),
                 17.,
-                content_height as f32,
+                content_height,
             ));
         }
         root = root
-            .child(at(controls, 17., 321.))
-            .child(at(reset, 214., 321.));
+            .child(at(controls, 17., ACTION_Y))
+            .child(at(reset, 214., ACTION_Y));
         if self.editing {
             root = root
-                .child(at(row().w(342).h(0.6).bg(line), 17., 367.))
-                .child(at(label("paint", 13.), 17., 380.))
+                .child(at(row().w(342).h(0.6).bg(line), 17., ACTION_Y + 46.))
+                .child(at(label("paint", 13.), 17., ACTION_Y + 59.))
                 .child(at(
                     pill(row().w(51).child(label("done", 12.)), 26., dark)
                         .on_click(|s: &mut Panel, _, _| s.editing = false),
                     308.,
-                    375.,
+                    ACTION_Y + 54.,
                 ))
                 .child(at(
                     label("↺   reset", 12.).on_click(|s: &mut Panel, _, cx| {
@@ -518,10 +502,10 @@ impl View for Panel {
                         s.refresh(cx)
                     }),
                     250.,
-                    381.,
+                    ACTION_Y + 60.,
                 ));
             for (i, k) in KNOBS.iter().enumerate() {
-                let y = 408. + 26. * i as f32;
+                let y = ACTION_Y + 87. + 26. * i as f32;
                 root = root
                     .child(at(
                         text(k)
