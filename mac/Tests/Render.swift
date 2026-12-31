@@ -1,0 +1,38 @@
+import AppKit
+
+@main @MainActor enum Render {
+    static func main() throws {
+        precondition(Season.all.count == 72)
+        for d in 1...365 {
+            var m = Moment(day: d, minute: 0)
+            let a = m.season
+            m.step(1)
+            precondition(m.season.number == a.number % 72 + 1)
+            m.step(-1)
+            precondition(m.season == a)
+        }
+        for landscape in Landscape.allCases {
+            let recipe = Recipe(landscape: landscape)
+            func pixels(_ recipe: Recipe, _ day: Double, _ sky: Sky = .clear) throws -> Data {
+                let art = try Engine.render(recipe, day: day, hour: 12, sky: sky, width: 160)
+                return art.dataProvider!.data! as Data
+            }
+            let first = try pixels(recipe, 1)
+            let last = try pixels(recipe, 366)
+            precondition(first == last)
+            for season in Season.all { _ = try pixels(recipe, Double(season.middle)) }
+            let reference = try pixels(recipe, 127)
+            for key in [\Recipe.pigment, \.paper, \.wetness, \.brushwork, \.softness, \.warmth] {
+                var next = recipe
+                next[keyPath: key] = 1
+                let adjusted = try pixels(next, 127)
+                precondition(adjusted != reference)
+            }
+            for sky in [Sky.mist, .rain] {
+                let weather = try pixels(recipe, 127, sky)
+                precondition(weather != reference)
+            }
+        }
+        print("passed 72 periods, year boundary, palette and sky controls in both scenes")
+    }
+}
