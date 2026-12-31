@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>small seasons · woodland studies</title>
+<link rel="stylesheet" href="seasons.css">
+<main>
+<header>
+  <h1>small <i>seasons</i></h1>
+  <div class="choice" role="group" aria-label="landscape">
+    <button id="cedar" aria-pressed="true">cedar bank</button>
+    <button id="pond" aria-pressed="false">pond</button>
+  </div>
+</header>
+<section>
+  <div id="art">
+    <img id="right" alt="">
+    <img hidden id="left" alt="">
+    <div id="bar" hidden></div>
+    <input hidden id="divider" aria-label="percentage of left painting visible" type="range" min="0" max="100" value="50">
+    <p id="error" hidden role="alert">painting unavailable. keep the image folders beside this page.</p>
+  </div>
+  <div id="pair" hidden>
+    <label>left <select aria-label="left season"></select></label>
+    <label>right <select aria-label="right season"></select></label>
+  </div>
+  <div class="foot">
+    <div id="caption" aria-live="polite">
+      <span id="meta"></span>
+      <h2 id="name"></h2>
+    </div>
+    <div class="actions">
+      <button id="compare" aria-pressed="false">compare</button>
+      <a id="save" download>save png ↓</a>
+    </div>
+  </div>
+  <noscript>enable JavaScript to compare the paintings, or open the cedar and pond folders for the PNGs.</noscript>
+</section>
+<aside>
+  <nav aria-label="choose a small season"></nav>
+  <small>approximate dates from <a href="https://www.nippon.com/en/articles/-/17201" target="_blank" rel="noopener">Japan’s 72 microseasons ↗</a></small>
+</aside>
+</main>
+<script src="seasons.js"></script>
+</html>
