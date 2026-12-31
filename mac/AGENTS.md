@@ -4,7 +4,7 @@ keep controls at a fixed y position through hover, press, drag and drawer change
 
 use native glass for all six paint slider thumbs. keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
 
-use deep brown or warm off-black and ivory for interface elements. avoid pure black and white. use Espresserif Variable for season titles and Open Runde for sans-serif labels. keep paint and the primary action at the same full height, including the selected fill.
+use deep brown or warm off-black and ivory for interface elements. avoid pure black and white. use Espresserif Variable for season titles and Open Runde for sans-serif labels. keep paint and the primary action at the same full height. inset the hover and selected fills for paint and weather by 3 pt inside their hit areas.
 
 use Coffee and Rust for the macOS app and all new interface work. keep one app target. Swift is for the painting engine and native services behind the bridge.
 

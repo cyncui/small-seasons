@@ -445,46 +445,52 @@ impl View for Panel {
                 322.,
             ))
             .child(at(row().h(0.6).w(342).bg(line), 17., 356.));
+        let segment = |width: f32, selected: bool, content: Node| {
+            row()
+                .w(width)
+                .h(ACTION_HEIGHT)
+                .p(3)
+                .active(|n| n.opacity(0.75))
+                .child(
+                    content
+                        .size_full()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .circular()
+                        .when(selected, |n| n.bg(line))
+                        .hover(|n| n.bg(ink.alpha(if selected { 0.19 } else { 0.08 }))),
+                )
+        };
         let controls = pill(
             row()
-                .w(126)
-                .gap(2)
                 .child(
-                    tool(
+                    segment(
+                        84.,
+                        self.editing,
                         row()
-                            .items_center()
+                            .key("paint-fill")
                             .gap(6)
+                            .pr(2)
                             .child(sf("slider.horizontal.3", 14.))
                             .child(label("paint", ACTION_TEXT)),
                     )
                     .key("paint")
+                    .ax(Role::Button)
                     .ax_selected(self.editing)
-                    .w(75)
-                    .h(ACTION_HEIGHT)
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .circular()
-                    .when(self.editing, |n| {
-                        n.bg(line)
-                            .hover(|n| n.bg(ink.alpha(0.19)))
-                            .active(|n| n.bg(ink.alpha(0.23)))
-                    })
                     .on_click(|s: &mut Panel, _, _| s.editing = !s.editing),
                 )
                 .child(vline())
                 .child(choice(
-                    tool(
+                    segment(
+                        57.,
+                        false,
                         row()
-                            .items_center()
-                            .gap(6)
+                            .key("weather-fill")
+                            .gap(4)
                             .child(sf(WEATHER[r.sky as usize].1, 15.))
                             .child(sf("chevron.down", 9.)),
-                    )
-                    .w(46)
-                    .h(ACTION_HEIGHT)
-                    .items_center()
-                    .justify_center(),
+                    ),
                     "weather",
                     &WEATHER,
                     r.sky as usize,
@@ -517,12 +523,13 @@ impl View for Panel {
         if self.edited() {
             root = root.child(at(
                 tool(label("cancel", 12.).color(sub))
-                    .w(58)
+                    .key("cancel")
+                    .w(51)
                     .h(ACTION_HEIGHT)
                     .items_center()
                     .justify_center()
                     .on_click(|s: &mut Panel, _, cx| s.cancel(cx)),
-                149.,
+                161.,
                 371.,
             ));
         }
