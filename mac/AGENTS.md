@@ -10,4 +10,4 @@ use Coffee and Rust for the macOS app and all new interface work. keep one app t
 
 use the plain leaf in the macOS menu bar. keep the top-right menu to a single circular control. preserve the continuous menu corners and native glass with the paint drawer open and closed.
 
-use downward chevrons only for controls that open menus. show the current choice and keep it unchanged on dismissal.
+use downward chevrons only for controls that open menus. open each dropdown below its control, with the current choice checked. dismissal leaves the choice unchanged.
