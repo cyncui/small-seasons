@@ -76,7 +76,41 @@ fn check_action_contrast(cx: &mut Cx, w: WindowId) {
     );
 }
 
+fn check_segments(cx: &mut Cx, w: WindowId) {
+    let mut d = cx.driver(w);
+    if let Some(cancel) = d.anchor("cancel") {
+        let weather = d.anchor("weather").unwrap();
+        assert!(weather.x + weather.w < cancel.x);
+        assert!(cancel.x + cancel.w < d.anchor("primary").unwrap().x);
+    }
+    for key in ["paint", "weather"] {
+        let hit = d.anchor(key).unwrap();
+        let fill = d.anchor(&format!("{key}-fill")).unwrap();
+        assert_eq!(hit.h, panel::ACTION_HEIGHT);
+        assert_eq!(
+            fill,
+            Rect::new(hit.x + 3., hit.y + 3., hit.w - 6., hit.h - 6.)
+        );
+        let x = hit.x + hit.w / 2.;
+        let mut sample = |y| {
+            d.move_to(x, y);
+            d.settle();
+            let shot = d.pixels();
+            let scale = shot.width as f32 / 376.;
+            [1., 5.].map(|dy| {
+                let row = ((hit.y + dy) * scale) as usize;
+                shot.bgra[(row * shot.width as usize + (x * scale) as usize) * 4]
+            })
+        };
+        let idle = sample(hit.y - 5.);
+        let hover = sample(hit.y + hit.h / 2.);
+        assert_eq!(idle[0], hover[0], "{key} hover reached the glass edge");
+        assert_ne!(idle[1], hover[1], "{key} hover is missing");
+    }
+}
+
 fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
+    check_segments(cx, w);
     let mut driver = cx.driver(w);
     let tree = driver.tree(None);
     assert_eq!(
@@ -165,7 +199,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).key("left");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.minute, minute - 15);
-    cx.driver(w).click(53., 388.);
+    cx.driver(w).click(paint.x + paint.w / 2., paint.y + 1.);
     assert!(p.read(cx).editing);
     check_material(cx, w, true);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
