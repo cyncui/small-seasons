@@ -81,8 +81,12 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     let tree = driver.tree(None);
     assert_eq!(
         tree.matches("native Glass").count(),
-        if editing { 6 } else { 5 }
+        if editing { 12 } else { 5 }
     );
+    let thumbs = tree
+        .lines()
+        .filter(|line| line.contains("native Glass") && line.contains("14×14"));
+    assert_eq!(thumbs.count(), if editing { 6 } else { 0 });
     let menu = driver.anchor("menu").unwrap();
     assert_eq!((menu.w, menu.h), (32., 32.));
     let shot = driver.pixels();
@@ -163,10 +167,14 @@ pub(super) fn run(cx: &mut Cx) {
     assert_eq!(p.read(cx).req.minute, minute - 15);
     cx.driver(w).click(53., 388.);
     assert!(p.read(cx).editing);
+    check_material(cx, w, true);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
     cx.driver(w).key("tab");
     assert!(cx.driver(w).is_focused("pigment"));
+    cx.driver(w).key("right");
+    settle(cx, w, p);
+    assert!((p.read(cx).req.levels[0] - 0.55).abs() < 1e-6);
     for i in 0..6 {
         let y = 470. + 26. * i as f32;
         cx.driver(w).drag(pt(203., y), pt(267., y), 6);

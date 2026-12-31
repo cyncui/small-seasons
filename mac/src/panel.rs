@@ -140,6 +140,24 @@ impl Panel {
                         }),
                 )
         };
+        let ink = if self.dark && !clock { IVORY } else { ESPRESSO };
+        let handle = row()
+            .w(thumb)
+            .border(0.6, ink.alpha(0.32))
+            .when(cx.is_focused(key) && self.arrows, |n| {
+                n.child(row().w(5).h(5).rounded_full().bg(ink))
+            });
+        let handle = if clock {
+            handle
+                .h(thumb)
+                .bg(IVORY)
+                .rounded_full()
+                .circular()
+                .items_center()
+                .justify_center()
+        } else {
+            pill(handle, thumb, self.dark)
+        };
         stack()
             .key(key)
             .w(width)
@@ -168,22 +186,7 @@ impl Panel {
                 0.,
                 (24. - h) * 0.5,
             ))
-            .child(at(
-                row()
-                    .w(thumb)
-                    .h(thumb)
-                    .bg(IVORY)
-                    .rounded_full()
-                    .circular()
-                    .border(0.6, ESPRESSO.alpha(0.32))
-                    .items_center()
-                    .justify_center()
-                    .when(cx.is_focused(key) && self.arrows, |n| {
-                        n.child(row().w(5).h(5).rounded_full().bg(ESPRESSO))
-                    }),
-                v * (width - thumb),
-                (24. - thumb) * 0.5,
-            ))
+            .child(at(handle, v * (width - thumb), (24. - thumb) * 0.5))
     }
 }
 impl View for Panel {

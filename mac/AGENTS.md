@@ -2,7 +2,7 @@
 
 keep controls at a fixed y position through hover, press, drag and drawer changes. use tone and opacity for feedback. keep any shadows faint and centered, with zero vertical offset.
 
-keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
+use native glass for all six paint slider thumbs. keep keyboard focus visible inside the slider thumb. leave the track and hit area free of focus rings.
 
 use deep brown or warm off-black and ivory for interface elements. avoid pure black and white. use Espresserif Variable for season titles and Open Runde for sans-serif labels. keep paint and the primary action at the same full height, including the selected fill.
 
