@@ -223,7 +223,7 @@ impl View for Panel {
                 .active(|n| n.bg(ink.alpha(0.14)))
         };
         let sf = |s: &str, z: f32| symbol(s).size(z).color(ink);
-        let content_height = if self.editing { 628 } else { 421 };
+        let content_height = if self.editing { 578 } else { 371 };
         let height = content_height
             + if self.wallpaper.message.is_empty() {
                 0
@@ -243,7 +243,7 @@ impl View for Panel {
                 &[
                     (0., base),
                     (286. / height as f32, base),
-                    (410. / height as f32, backing),
+                    (360. / height as f32, backing),
                     (1., backing),
                 ],
             ))
@@ -382,57 +382,6 @@ impl View for Panel {
                 288.,
                 218.,
             ));
-        for (i, (ko, day)) in [
-            (11, 87),
-            (19, 127),
-            (29, 180),
-            (39, 232),
-            (52, 298),
-            (54, 308),
-            (59, 333),
-            (66, 2),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let path = self
-                .art
-                .join(if r.pond { "pond" } else { "cedar" })
-                .join(format!("{ko}.png"));
-            let tile = stack()
-                .w(42)
-                .h(38)
-                .rounded(10)
-                .when(meta[2] == ko.to_string(), |n| {
-                    n.child(
-                        row()
-                            .absolute()
-                            .inset(0)
-                            .rounded(10)
-                            .border(1.5, ink)
-                            .passthrough(),
-                    )
-                })
-                .ax_selected(meta[2] == ko.to_string())
-                .child(at(
-                    image(path.as_path())
-                        .key(format!("art-{ko}"))
-                        .w(37)
-                        .h(33)
-                        .rounded(8)
-                        .clip(),
-                    2.5,
-                    2.5,
-                ))
-                .label(format!("season {ko}"))
-                .key(format!("plate-{ko}"))
-                .on_click(move |s: &mut Panel, _, cx| {
-                    s.sampling = true;
-                    s.req.day = day;
-                    s.refresh(cx)
-                });
-            root = root.child(at(tile, 14.5 + i as f32 * 43.5, 268.5));
-        }
         let sun = match r.minute / 60 {
             5..=7 => "sunrise.fill",
             8..=16 => "sun.max.fill",
@@ -440,17 +389,17 @@ impl View for Panel {
             _ => "moon.stars.fill",
         };
         root = root
-            .child(at(sf(sun, 14.).color(sub), 19., 323.))
-            .child(at(self.slider(6, cx), 46., 318.))
+            .child(at(sf(sun, 14.).color(sub), 19., 273.))
+            .child(at(self.slider(6, cx), 46., 268.))
             .child(at(
                 row()
                     .w(64)
                     .justify_end()
                     .child(text(&meta[3]).size(13).font(sans.tabular()).color(ink)),
                 295.,
-                322.,
+                272.,
             ))
-            .child(at(row().h(0.6).w(342).bg(line), 17., 356.));
+            .child(at(row().h(0.6).w(342).bg(line), 17., 306.));
         let segment = |width: f32, selected: bool, content: Node| {
             row()
                 .w(width)
@@ -536,7 +485,7 @@ impl View for Panel {
                     .justify_center()
                     .on_click(|s: &mut Panel, _, cx| s.cancel(cx)),
                 161.,
-                371.,
+                321.,
             ));
         }
         if !self.wallpaper.message.is_empty() {
@@ -551,17 +500,17 @@ impl View for Panel {
             ));
         }
         root = root
-            .child(at(controls, 17., 371.))
-            .child(at(reset, 214., 371.));
+            .child(at(controls, 17., 321.))
+            .child(at(reset, 214., 321.));
         if self.editing {
             root = root
-                .child(at(row().w(342).h(0.6).bg(line), 17., 417.))
-                .child(at(label("paint", 13.), 17., 430.))
+                .child(at(row().w(342).h(0.6).bg(line), 17., 367.))
+                .child(at(label("paint", 13.), 17., 380.))
                 .child(at(
                     pill(row().w(51).child(label("done", 12.)), 26., dark)
                         .on_click(|s: &mut Panel, _, _| s.editing = false),
                     308.,
-                    425.,
+                    375.,
                 ))
                 .child(at(
                     label("↺   reset", 12.).on_click(|s: &mut Panel, _, cx| {
@@ -569,10 +518,10 @@ impl View for Panel {
                         s.refresh(cx)
                     }),
                     250.,
-                    431.,
+                    381.,
                 ));
             for (i, k) in KNOBS.iter().enumerate() {
-                let y = 458. + 26. * i as f32;
+                let y = 408. + 26. * i as f32;
                 root = root
                     .child(at(
                         text(k)
