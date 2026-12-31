@@ -25,21 +25,27 @@ const KNOBS: [&str; 6] = [
 fn at(n: Node, x: f32, y: f32) -> Node {
     n.absolute().left(x).top(y)
 }
-fn glass(n: Node, height: f32, tint: Color) -> Node {
+fn glass_surface(content: Node, radius: f32) -> Node {
     stack()
-        .child(native::glass(height / 2.).absolute().inset(0).passthrough())
-        .child(
-            n.h(height)
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .circular()
-                .bg(tint)
-                .above_native(),
-        )
+        .child(native::glass(radius).absolute().inset(0).passthrough())
+        .child(content.above_native())
+}
+fn glass(n: Node, height: f32, tint: Color) -> Node {
+    glass_surface(
+        n.h(height)
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .circular()
+            .bg(tint),
+        height / 2.,
+    )
+}
+fn glass_tint(dark: bool) -> Color {
+    if dark { ESPRESSO } else { IVORY }.alpha(0.12)
 }
 fn pill(n: Node, height: f32, dark: bool) -> Node {
-    glass(n, height, if dark { ESPRESSO } else { IVORY }.alpha(0.12))
+    glass(n, height, glass_tint(dark))
 }
 
 fn choice(
@@ -82,10 +88,10 @@ impl Panel {
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
         let key = if clock { "time" } else { KNOBS[i] };
-        let (width, thumb, h) = if clock {
-            (240., 17., 7.)
+        let (width, thumb, radius, h) = if clock {
+            (240., 17., 6., 7.)
         } else {
-            (225., 14., 5.)
+            (225., 14., 5., 5.)
         };
         let v = if clock {
             self.req.minute as f32 / 1439.
@@ -143,20 +149,18 @@ impl Panel {
         let ink = if self.dark && !clock { IVORY } else { ESPRESSO };
         let handle = row()
             .w(thumb)
+            .h(thumb)
+            .rounded(radius)
+            .items_center()
+            .justify_center()
             .border(0.6, ink.alpha(0.32))
             .when(cx.is_focused(key) && self.arrows, |n| {
                 n.child(row().w(5).h(5).rounded_full().bg(ink))
             });
         let handle = if clock {
-            handle
-                .h(thumb)
-                .bg(IVORY)
-                .rounded_full()
-                .circular()
-                .items_center()
-                .justify_center()
+            handle.bg(IVORY)
         } else {
-            pill(handle, thumb, self.dark)
+            glass_surface(handle.bg(glass_tint(self.dark)), radius)
         };
         stack()
             .key(key)
