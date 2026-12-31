@@ -119,7 +119,7 @@ fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
     );
     let thumbs = tree
         .lines()
-        .filter(|line| line.contains("native Glass { radius: 5.0,") && line.contains("14×14"));
+        .filter(|line| line.contains("native Glass { radius: 7.0,") && line.contains("26×14"));
     assert_eq!(thumbs.count(), if editing { 6 } else { 0 });
     let menu = driver.anchor("menu").unwrap();
     assert_eq!((menu.w, menu.h), (32., 32.));
@@ -192,6 +192,10 @@ pub(super) fn run(cx: &mut Cx) {
     assert_eq!(p.read(cx).req.sky, 1);
     assert!(open_menu(cx, w, "weather").contains("mist  ✓"));
     cx.driver(w).key("escape");
+    for (x, minute) in [(47., 0), (285., 1439)] {
+        cx.driver(w).click(x, 330.);
+        assert_eq!(p.read(cx).req.minute, minute);
+    }
     cx.driver(w).drag(pt(70., 330.), pt(249., 330.), 22);
     settle(cx, w, p);
     let minute = p.read(cx).req.minute;
@@ -209,6 +213,10 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).key("right");
     settle(cx, w, p);
     assert!((p.read(cx).req.levels[0] - 0.55).abs() < 1e-6);
+    for (x, level) in [(101., 0.), (324., 1.)] {
+        cx.driver(w).click(x, 470.);
+        assert_eq!(p.read(cx).req.levels[0], level);
+    }
     for i in 0..6 {
         let y = 470. + 26. * i as f32;
         cx.driver(w).drag(pt(203., y), pt(267., y), 6);

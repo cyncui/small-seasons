@@ -88,11 +88,12 @@ impl Panel {
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
         let key = if clock { "time" } else { KNOBS[i] };
-        let (width, thumb, radius, h) = if clock {
-            (240., 17., 6., 7.)
+        let (width, thumb_width, thumb_height, h) = if clock {
+            (240., 30., 17., 7.)
         } else {
-            (225., 14., 5., 5.)
+            (225., 26., 14., 5.)
         };
+        let travel = width - thumb_width;
         let v = if clock {
             self.req.minute as f32 / 1439.
         } else {
@@ -111,7 +112,7 @@ impl Panel {
         let change = move |s: &mut Panel, e: &Event, cx: &mut Cx| {
             s.arrows = false;
             cx.focus(key);
-            set(s, (e.pos.x - thumb / 2.) / (width - thumb), cx);
+            set(s, (e.pos.x - thumb_width / 2.) / travel, cx);
         };
         let step = if clock { 15. / 1439. } else { 0.05 };
         let track = if clock {
@@ -136,7 +137,7 @@ impl Panel {
                 })
                 .child(
                     row()
-                        .w((width - thumb) * v + thumb / 2.)
+                        .w(travel * v + thumb_width / 2.)
                         .h(h)
                         .rounded_full()
                         .bg(if self.dark {
@@ -148,9 +149,10 @@ impl Panel {
         };
         let ink = if self.dark && !clock { IVORY } else { ESPRESSO };
         let handle = row()
-            .w(thumb)
-            .h(thumb)
-            .rounded(radius)
+            .w(thumb_width)
+            .h(thumb_height)
+            .rounded_full()
+            .circular()
             .items_center()
             .justify_center()
             .border(0.6, ink.alpha(0.32))
@@ -160,7 +162,7 @@ impl Panel {
         let handle = if clock {
             handle.bg(IVORY)
         } else {
-            glass_surface(handle.bg(glass_tint(self.dark)), radius)
+            glass_surface(handle.bg(glass_tint(self.dark)), thumb_height / 2.)
         };
         stack()
             .key(key)
@@ -190,7 +192,7 @@ impl Panel {
                 0.,
                 (24. - h) * 0.5,
             ))
-            .child(at(handle, v * (width - thumb), (24. - thumb) * 0.5))
+            .child(at(handle, v * travel, (24. - thumb_height) * 0.5))
     }
 }
 impl View for Panel {
