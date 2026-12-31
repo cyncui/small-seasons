@@ -55,9 +55,11 @@ fn choice(
         .label(key)
         .ax_value(options[selected].0)
         .on_click(move |_: &mut Panel, _, cx| {
-            let Some(anchor) = cx.anchor(key) else { return };
+            let Some(mut anchor) = cx.anchor(key) else {
+                return;
+            };
             let panel = cx.entity::<Panel>();
-            let mut menu = Menu::new(key).as_pop_up_button();
+            let mut menu = Menu::new(key);
             for (i, &(title, icon)) in options.iter().enumerate() {
                 menu = menu
                     .item(title, "", &panel, move |s, _, cx| {
@@ -69,7 +71,10 @@ fn choice(
                     .icon(icon)
                     .checked(&panel, move |_| i == selected);
             }
-            cx.pop_up_menu(menu, anchor, Some(selected));
+            // Coffee shifts the menu 12 pt left. AppKit draws 5 pt above its anchor.
+            anchor.x += 12.;
+            anchor.y += anchor.h + 6. + 5.;
+            cx.pop_up_menu(menu, anchor, None);
         })
 }
 

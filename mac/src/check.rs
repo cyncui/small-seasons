@@ -17,7 +17,13 @@ fn open_menu(cx: &mut Cx, w: WindowId, key: &str) -> String {
             CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.005, 0);
         }
         let menu = driver.command("menu");
-        if menu.contains("pop-up button:") {
+        if menu.starts_with("popped up over") {
+            let placement = format!(
+                "at ({}, {}), by a positioning call",
+                a.x + 12.,
+                a.y + a.h + 11.
+            );
+            assert!(menu.contains(&placement), "{key} misplaced: {menu}");
             return menu;
         }
         assert!(
@@ -146,6 +152,8 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.sky, 1);
+    assert!(open_menu(cx, w, "weather").contains("mist  ✓"));
+    cx.driver(w).key("escape");
     cx.driver(w).drag(pt(70., 330.), pt(249., 330.), 22);
     settle(cx, w, p);
     let minute = p.read(cx).req.minute;
