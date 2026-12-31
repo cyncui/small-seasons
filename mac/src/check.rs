@@ -1,0 +1,187 @@
+use super::*;
+use std::time::{Duration, Instant};
+
+fn settle(cx: &mut Cx, window: WindowId, p: Entity<Panel>) {
+    let start = Instant::now();
+    loop {
+        cx.driver(window).settle();
+        let panel = p.read(cx);
+        if panel.current == Some(panel.req) && !panel.busy {
+            return;
+        }
+        assert!(start.elapsed().as_secs() < 4, "render timed out");
+        std::thread::sleep(Duration::from_micros(500));
+    }
+}
+fn check_action_contrast(cx: &mut Cx, w: WindowId) {
+    let mut d = cx.driver(w);
+    let rect = d.anchor("primary").unwrap();
+    d.move_to(rect.x + rect.w / 2., rect.y + rect.h / 2.);
+    d.settle();
+    let shot = d.pixels();
+    let scale = shot.width as f32 / 376.;
+    // Sample only the interior, excluding rounded corners and the panel backdrop.
+    let (mut low, mut high) = (1.0_f32, 0.0_f32);
+    for y in ((rect.y + 9.) * scale) as u32..((rect.y + rect.h - 9.) * scale) as u32 {
+        for x in ((rect.x + 22.) * scale) as u32..((rect.x + rect.w - 22.) * scale) as u32 {
+            let start = ((y * shot.width + x) * 4) as usize;
+            let channel = |c: usize| {
+                let v = shot.bgra[start + c] as f32 / 255.;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            let l = 0.2126 * channel(2) + 0.7152 * channel(1) + 0.0722 * channel(0);
+            low = low.min(l);
+            high = high.max(l);
+        }
+    }
+    assert!(
+        (high + 0.05) / (low + 0.05) >= 4.5,
+        "primary action lost contrast on hover"
+    );
+}
+
+fn check_material(cx: &mut Cx, w: WindowId, editing: bool) {
+    let mut driver = cx.driver(w);
+    let tree = driver.tree(None);
+    assert_eq!(
+        tree.matches("native Glass").count(),
+        if editing { 6 } else { 5 }
+    );
+    let menu = driver.anchor("menu").unwrap();
+    assert_eq!((menu.w, menu.h), (32., 32.));
+    let shot = driver.pixels();
+    // The diagonal edge of Coffee’s 16 pt menu lies between 2 and 7 pt.
+    // A square surface covers both samples. An oversized cutout exposes both.
+    for (inset, covered) in [(2, false), (7, true)] {
+        let d = inset * shot.width / 376;
+        for x in [d, shot.width - 1 - d] {
+            for y in [d, shot.height - 1 - d] {
+                let alpha = shot.bgra[((y * shot.width + x) * 4 + 3) as usize];
+                assert_eq!(alpha > 128, covered, "corner at {x},{y}, alpha {alpha}");
+            }
+        }
+    }
+}
+
+pub(super) fn run(cx: &mut Cx) {
+    let (id, slot) = install(cx);
+    let w = cx.open_status_item_popover(id).unwrap();
+    let p = slot.get().unwrap();
+    settle(cx, w, p);
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(6));
+        cx.driver(w).settle();
+    }
+    check_material(cx, w, false);
+    let mut d = cx.driver(w);
+    std::fs::write("frames/coffee-tree.txt", d.tree(None)).unwrap();
+    d.shot("frames/coffee-spring.png");
+    let paint = d.anchor("paint").unwrap();
+    let reset = d.anchor("primary").unwrap();
+    assert_eq!(paint.h, panel::ACTION_HEIGHT);
+    assert_eq!((paint.y, paint.h), (reset.y, reset.h));
+    let original_y = d.anchor("art-11").unwrap().y;
+    let frames = d.frames_drawn();
+    for _ in 0..15 {
+        d.settle();
+    }
+    assert_eq!(frames, d.frames_drawn());
+    d.click(60., 30.);
+    drop(d);
+    check_action_contrast(cx, w);
+    settle(cx, w, p);
+    assert!(!p.read(cx).req.pond);
+    cx.driver(w).click(340., 234.);
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.day, 92);
+    assert_eq!(cx.driver(w).anchor("art-11").unwrap().y, original_y);
+    cx.driver(w).click(118., 387.);
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.sky, 1);
+    cx.driver(w).drag(pt(70., 330.), pt(249., 330.), 22);
+    settle(cx, w, p);
+    let minute = p.read(cx).req.minute;
+    assert!(minute > 1200);
+    cx.driver(w).key("left");
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.minute, minute - 15);
+    cx.driver(w).click(53., 388.);
+    assert!(p.read(cx).editing);
+    assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
+    assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
+    cx.driver(w).key("tab");
+    assert!(cx.driver(w).is_focused("pigment"));
+    for i in 0..6 {
+        let y = 470. + 26. * i as f32;
+        cx.driver(w).drag(pt(203., y), pt(267., y), 6);
+        settle(cx, w, p);
+    }
+    assert!(p.read(cx).req.levels.iter().all(|v| *v > 0.7));
+    p.update(cx, |s, cx| {
+        s.req = Request {
+            day: 232,
+            minute: 440,
+            sky: 1,
+            levels: [0.73, 0.31, 0.62, 0.83, 0.39, 0.57],
+            ..START
+        };
+        s.dark = true;
+        s.refresh(cx)
+    });
+    settle(cx, w, p);
+    for _ in 0..15 {
+        std::thread::sleep(Duration::from_millis(6));
+        cx.driver(w).settle();
+    }
+    check_material(cx, w, true);
+    cx.driver(w).shot("frames/coffee-mist.png");
+    assert_eq!(cx.window_frame(w).h, 628.);
+    cx.driver(w).click(332., 439.);
+    assert_eq!(cx.window_frame(w).h, 421.);
+    check_material(cx, w, false);
+    assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
+    assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
+    cx.driver(w).click(35., 288.);
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.day, 87);
+    cx.driver(w).click(164., 288.);
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.day, 232);
+    assert!(!p.read(cx).editing);
+    cx.driver(w).click(273., 388.);
+    settle(cx, w, p);
+    assert!(!p.read(cx).sampling && p.read(cx).wallpaper.saved.is_none());
+    assert_eq!(p.read(cx).req.levels[0], 0.73);
+    assert_eq!(p.read(cx).action().1, "set wallpaper");
+    check_action_contrast(cx, w);
+    cx.driver(w).shot("frames/now.png");
+    cx.driver(w).click(273., 388.);
+    assert_eq!(p.read(cx).action().1, "pause updates");
+    cx.driver(w).click(273., 388.);
+    assert_eq!(p.read(cx).action().1, "resume updates");
+    cx.driver(w).shot("frames/paused.png");
+    p.update(cx, |s, _| {
+        s.wallpaper.message = "the desktop changed. automatic updates have stopped.".into()
+    });
+    cx.driver(w).settle();
+    assert_eq!(cx.window_frame(w).h, 473.);
+    cx.driver(w).click(342., 437.);
+    assert!(p.read(cx).wallpaper.message.is_empty());
+    cx.driver(w).click(164., 288.);
+    settle(cx, w, p);
+    assert!(p.read(cx).sampling);
+    cx.driver(w).key("escape");
+    assert!(cx.status_item_popover_window(id).is_none());
+    for _ in 0..20 {
+        let reopened = cx.open_status_item_popover(id).unwrap();
+        settle(cx, reopened, p);
+        assert!(cx.driver(reopened).tree(None).contains("the mist rolls in"));
+        cx.close_status_item_popover(id);
+        assert!(cx.status_item_popover_window(id).is_none());
+    }
+    println!("passed: switch, season, sky, time, 6 knobs, Escape, idle, 20 reopen cycles");
+}
