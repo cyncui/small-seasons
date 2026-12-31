@@ -1,5 +1,5 @@
 use coffee::*;
-use std::{cell::Cell, ffi::CStr, path::PathBuf, rc::Rc};
+use std::{cell::Cell, ffi::CStr, rc::Rc};
 mod check;
 mod panel;
 mod wallpaper;
@@ -65,7 +65,6 @@ struct Panel {
     busy: bool,
     editing: bool,
     dark: bool,
-    art: PathBuf,
     renders: Cell<usize>,
     arrows: bool,
     visible: bool,
@@ -82,15 +81,6 @@ impl Panel {
             busy: false,
             editing: false,
             dark: false,
-            art: {
-                let path = std::env::current_exe().unwrap();
-                let folder = path.parent().unwrap();
-                if folder.ends_with("MacOS") {
-                    folder.join("../Resources/Thumbnails")
-                } else {
-                    folder.join("Thumbnails")
-                }
-            },
             renders: Cell::new(0),
             arrows: false,
             visible: true,

@@ -8,17 +8,13 @@ app="$out/Small Seasons.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" "$out/modules"
 cp Info.plist "$app/"
 for scene in cedar pond; do
-  mkdir -p "$app/Resources/Art/$scene" "$app/Resources/Thumbnails/$scene"
+  mkdir -p "$app/Resources/Art/$scene"
   for ko in 11 19 29 39 52 54 59 66; do
     source="$src/$scene/$ko.png"
     dest="$app/Resources/Art/$scene/$ko.jpg"
     test -r "$source" || { echo "Missing $source" >&2; exit 1; }
     if [[ ! -s "$dest" || "$source" -nt "$dest" ]]; then
       sips -s format jpeg -s formatOptions 94 "$source" --out "$dest" >/dev/null
-    fi
-    thumb="$app/Resources/Thumbnails/$scene/$ko.png"
-    if [[ ! -s "$thumb" || "$dest" -nt "$thumb" ]]; then
-      sips -Z 120 -s format png "$dest" --out "$thumb" >/dev/null
     fi
   done
 done

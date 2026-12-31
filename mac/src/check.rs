@@ -154,7 +154,7 @@ pub(super) fn run(cx: &mut Cx) {
     let reset = d.anchor("primary").unwrap();
     assert_eq!(paint.h, panel::ACTION_HEIGHT);
     assert_eq!((paint.y, paint.h), (reset.y, reset.h));
-    let original_y = d.anchor("art-11").unwrap().y;
+    let time = d.anchor("time").unwrap();
     let frames = d.frames_drawn();
     for _ in 0..15 {
         d.settle();
@@ -179,7 +179,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).click(340., 234.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 92);
-    assert_eq!(cx.driver(w).anchor("art-11").unwrap().y, original_y);
+    assert_eq!(cx.driver(w).anchor("time"), Some(time));
     let menu = open_menu(cx, w, "weather");
     assert!(menu.contains("clear  ✓") && menu.contains("mist") && menu.contains("rain"));
     assert_eq!(p.read(cx).req.sky, 0);
@@ -193,10 +193,10 @@ pub(super) fn run(cx: &mut Cx) {
     assert!(open_menu(cx, w, "weather").contains("mist  ✓"));
     cx.driver(w).key("escape");
     for (x, minute) in [(47., 0), (285., 1439)] {
-        cx.driver(w).click(x, 330.);
+        cx.driver(w).click(x, 280.);
         assert_eq!(p.read(cx).req.minute, minute);
     }
-    cx.driver(w).drag(pt(70., 330.), pt(249., 330.), 22);
+    cx.driver(w).drag(pt(70., 280.), pt(249., 280.), 22);
     settle(cx, w, p);
     let minute = p.read(cx).req.minute;
     assert!(minute > 1200);
@@ -214,11 +214,11 @@ pub(super) fn run(cx: &mut Cx) {
     settle(cx, w, p);
     assert!((p.read(cx).req.levels[0] - 0.55).abs() < 1e-6);
     for (x, level) in [(101., 0.), (324., 1.)] {
-        cx.driver(w).click(x, 470.);
+        cx.driver(w).click(x, 420.);
         assert_eq!(p.read(cx).req.levels[0], level);
     }
     for i in 0..6 {
-        let y = 470. + 26. * i as f32;
+        let y = 420. + 26. * i as f32;
         cx.driver(w).drag(pt(203., y), pt(267., y), 6);
         settle(cx, w, p);
     }
@@ -241,47 +241,48 @@ pub(super) fn run(cx: &mut Cx) {
     }
     check_material(cx, w, true);
     cx.driver(w).shot("frames/coffee-mist.png");
-    assert_eq!(cx.window_frame(w).h, 628.);
-    cx.driver(w).click(332., 439.);
-    assert_eq!(cx.window_frame(w).h, 421.);
+    assert_eq!(cx.window_frame(w).h, 578.);
+    cx.driver(w).click(332., 389.);
+    assert_eq!(cx.window_frame(w).h, 371.);
     check_material(cx, w, false);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
-    cx.driver(w).click(35., 288.);
+    cx.driver(w).click(305., 234.);
     settle(cx, w, p);
-    assert_eq!(p.read(cx).req.day, 87);
-    cx.driver(w).click(164., 288.);
+    assert_eq!(p.read(cx).req.day, 227);
+    cx.driver(w).click(340., 234.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 232);
     assert!(!p.read(cx).editing);
-    cx.driver(w).click(273., 388.);
+    cx.driver(w).click(273., 338.);
     settle(cx, w, p);
     assert!(!p.read(cx).sampling && p.read(cx).wallpaper.saved.is_none());
     assert_eq!(p.read(cx).req.levels[0], 0.73);
     assert_eq!(p.read(cx).action().1, "set wallpaper");
     check_action_contrast(cx, w);
     cx.driver(w).shot("frames/now.png");
-    cx.driver(w).click(273., 388.);
+    cx.driver(w).click(273., 338.);
     assert_eq!(p.read(cx).action().1, "pause updates");
-    cx.driver(w).click(273., 388.);
+    cx.driver(w).click(273., 338.);
     assert_eq!(p.read(cx).action().1, "resume updates");
     cx.driver(w).shot("frames/paused.png");
     p.update(cx, |s, _| {
         s.wallpaper.message = "the desktop changed. automatic updates have stopped.".into()
     });
     cx.driver(w).settle();
-    assert_eq!(cx.window_frame(w).h, 473.);
-    cx.driver(w).click(342., 437.);
+    assert_eq!(cx.window_frame(w).h, 423.);
+    cx.driver(w).click(342., 387.);
     assert!(p.read(cx).wallpaper.message.is_empty());
-    cx.driver(w).click(164., 288.);
+    cx.driver(w).click(340., 234.);
     settle(cx, w, p);
     assert!(p.read(cx).sampling);
     cx.driver(w).key("escape");
     assert!(cx.status_item_popover_window(id).is_none());
+    let (_, preview) = p.read(cx).req.caption(0);
     for _ in 0..20 {
         let reopened = cx.open_status_item_popover(id).unwrap();
         settle(cx, reopened, p);
-        assert!(cx.driver(reopened).tree(None).contains("the mist rolls in"));
+        assert!(cx.driver(reopened).tree(None).contains(&preview[0]));
         cx.close_status_item_popover(id);
         assert!(cx.status_item_popover_window(id).is_none());
     }

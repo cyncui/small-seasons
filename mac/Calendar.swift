@@ -40,7 +40,6 @@ struct Season: Equatable {
     let start: Int
     let title: String
     var middle: Int { start + (number == 66 ? 1 : 2) }
-    static let plates = [11,19,29,39,52,54,59,66].map { n in all.first { $0.number == n }! }
 
     // Approximate kō boundaries on a fixed year. February 29 shares February 28’s paint.
     static let all = [
