@@ -1,6 +1,32 @@
 use super::*;
 use std::time::{Duration, Instant};
 
+fn open_menu(cx: &mut Cx, w: WindowId, key: &str) -> String {
+    let mut driver = cx.driver(w);
+    let a = driver.anchor(key).unwrap();
+    driver.click(a.x + a.w / 2., a.y + a.h / 2.);
+    // AppKit builds pop-up menus on the next run loop turn.
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        static kCFRunLoopDefaultMode: *const std::ffi::c_void;
+        fn CFRunLoopRunInMode(mode: *const std::ffi::c_void, seconds: f64, once: u8) -> i32;
+    }
+    let start = Instant::now();
+    loop {
+        unsafe {
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.005, 0);
+        }
+        let menu = driver.command("menu");
+        if menu.contains("pop-up button:") {
+            return menu;
+        }
+        assert!(
+            start.elapsed().as_secs() < 1,
+            "{key} menu failed to open: {menu}"
+        );
+    }
+}
+
 fn settle(cx: &mut Cx, window: WindowId, p: Entity<Panel>) {
     let start = Instant::now();
     loop {
@@ -90,16 +116,34 @@ pub(super) fn run(cx: &mut Cx) {
         d.settle();
     }
     assert_eq!(frames, d.frames_drawn());
-    d.click(60., 30.);
     drop(d);
+    let menu = open_menu(cx, w, "landscape");
+    assert!(menu.contains("iris pond  ✓") && menu.contains("cedar bank"));
+    assert!(p.read(cx).req.pond);
+    cx.driver(w).key("escape");
+    assert!(cx.status_item_popover_window(id).is_some());
+    assert!(p.read(cx).req.pond);
+    open_menu(cx, w, "landscape");
+    cx.driver(w).command("menu 0");
     check_action_contrast(cx, w);
     settle(cx, w, p);
     assert!(!p.read(cx).req.pond);
+    assert!(open_menu(cx, w, "landscape").contains("cedar bank  ✓"));
+    cx.driver(w).command("menu 1");
+    settle(cx, w, p);
+    assert!(p.read(cx).req.pond);
     cx.driver(w).click(340., 234.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 92);
     assert_eq!(cx.driver(w).anchor("art-11").unwrap().y, original_y);
-    cx.driver(w).click(118., 387.);
+    let menu = open_menu(cx, w, "weather");
+    assert!(menu.contains("clear  ✓") && menu.contains("mist") && menu.contains("rain"));
+    assert_eq!(p.read(cx).req.sky, 0);
+    cx.driver(w).command("menu 2");
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.sky, 2);
+    assert!(open_menu(cx, w, "weather").contains("rain  ✓"));
+    cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.sky, 1);
     cx.driver(w).drag(pt(70., 330.), pt(249., 330.), 22);
