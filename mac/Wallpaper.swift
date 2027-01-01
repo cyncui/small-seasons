@@ -16,8 +16,10 @@ import AppKit
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(tick), name: .NSSystemTimeZoneDidChange, object: nil)
         center.addObserver(self, selector: #selector(tick), name: .NSSystemClockDidChange, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(tick),
-                                                          name: NSWorkspace.didWakeNotification, object: nil)
+        center.addObserver(self, selector: #selector(tick), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(tick), name: NSWorkspace.didWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         let timer = Timer.scheduledTimer(timeInterval: 900, target: self, selector: #selector(tick),
                                         userInfo: nil, repeats: true)
         timer.tolerance = 45
@@ -26,6 +28,21 @@ import AppKit
 
     @objc private func tick() {
         refresh()
+        notify()
+    }
+
+    @objc private func spaceChanged() {
+        guard !busy, !refreshing else { return }
+        checkDesktop()
+        if saved != nil && !paused {
+            do {
+                if try desktop.syncSpaces() {
+                    message = desktop.updateError?.localizedDescription
+                } else {
+                    refresh()
+                }
+            } catch { message = error.localizedDescription }
+        }
         notify()
     }
 
@@ -72,7 +89,8 @@ import AppKit
 
     private func paint(_ recipe: Recipe, automatic: Bool) {
         let moment = Moment.local()
-        let width = min(4096, max(2400, Int(NSScreen.screens.first.map { $0.frame.width * $0.backingScaleFactor } ?? 2400)))
+        let widest = NSScreen.screens.map { $0.frame.width * $0.backingScaleFactor }.max() ?? 2400
+        let width = min(4096, max(2400, Int(widest)))
         if automatic { refreshing = true } else { busy = true }
         Task {
             defer {
@@ -94,7 +112,7 @@ import AppKit
                     pause(false)
                 }
                 restorable = desktop.canRestore
-                if !automatic { message = nil }
+                message = desktop.updateError?.localizedDescription
             } catch {
                 message = error.localizedDescription
                 checkDesktop()

@@ -15,10 +15,10 @@ import AppKit
         var current: URL? = original
         var writes = 0
         let desktop = Desktop(root: root) {
-            Desktop.Display(id: "fake", image: current, options: [:]) { url, _ in
+            [Desktop.Display(id: "fake", image: current, options: [:]) { url, _ in
                 writes += 1
                 current = url
-            }
+            }]
         }
         let model = Wallpaper(desktop: desktop, defaults: prefs)
         precondition(!model.busy && writes == 0)
