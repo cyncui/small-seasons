@@ -117,6 +117,25 @@ enum Engine {
 
     private typealias Ink = SIMD3<Float>
 
+    // Neighbouring kō share the same plates. Tint the reflected light so their
+    // colours remain distinct even when the underlying paint barely changes.
+    private static func wash(_ ko: Int) -> Ink {
+        switch ko {
+        case 1, 14, 31, 40, 45, 57: return Ink(20, 9, -3)
+        case 2, 6, 16, 19, 21, 25, 30, 43, 64, 67, 70: return Ink(-9, 12, -4)
+        case 3, 13, 29, 33, 41, 49, 68: return Ink(-13, 2, 14)
+        case 4, 12, 20, 36, 46, 53, 59: return Ink(-16, -12, 1)
+        case 5, 22, 39, 44: return Ink(11, 15, 17)
+        case 7, 24, 27, 35, 42, 47, 51, 54, 60, 69: return Ink(23, 6, -18)
+        case 8, 11, 18, 23, 32, 38, 50, 55, 63, 72: return Ink(19, -6, 6)
+        case 9, 26: return Ink(10, 16, -12)
+        case 10, 48, 62: return Ink(4, -9, -16)
+        case 15, 28, 34, 58: return Ink(7, -7, 18)
+        case 17, 37, 52, 56, 61, 66, 71: return Ink(7, 19, 29)
+        default: return .zero
+        }
+    }
+
     private static func finish(_ base: vImage_Buffer, _ recipe: Recipe, _ date: Double,
                                _ hour: Double, _ sky: Sky) throws {
         let width = Int(base.width), height = Int(base.height)
@@ -139,6 +158,9 @@ enum Engine {
         let offset = abs(time - 12) - 6 - 1.23 * cos((date - 172) * 2 * .pi / 365)
         let night = Float(ease((offset + 1.8) / 3.3))
         let glow = Float(ease((offset + 3.4) / 3.0) * (1 - ease((offset + 0.4) / 1.7)))
+        let season = Moment(day: Int(date), minute: 0).season
+        let prior = wash(season.number == 1 ? 72 : season.number - 1)
+        let light = prior + (wash(season.number) - prior) * Float(ease(date - Double(season.start)))
         let sun = evening ? Ink(1, 0.39, -0.35) : Ink(1, 0.28, 0.03)
         let rain: Float = sky == .rain ? 1 : 0
         let mist: Float = sky == .mist ? 1 : 0
@@ -148,6 +170,7 @@ enum Engine {
         let daylight = Ink(14, 1, -14) * angle + sun * (glow * 35 * (1 - 0.55 * rain))
         let warmth = Ink(25, 3, -31) * warm + daylight
         let air = Ink(223, 232, 230) * gain + Ink(7, 11, 21) * night
+        let tint = light * (1 - 0.22 * night)
         let paper = Ink(0.28, 0.60, 0.12)
         func grey(_ v: Ink) -> Float { (v * paper).sum() }
         func rgb(_ p: UnsafeMutablePointer<UInt8>, _ i: Int) -> Ink {
@@ -183,6 +206,7 @@ enum Engine {
                 let reflected = (0.14 + brightness / 290) * (0.68 + 0.32 * elevation)
                 let beam = 1 + angle * (Float(x) / Float(width) - 0.5) * 0.17
                 colour = (colour + warmth * reflected) * (gain * beam) + Ink(4, 7, 19) * night
+                colour += tint * reflected
                 colour += (air - colour) * haze
                 let clipped = colour.clamped(lowerBound: .zero, upperBound: Ink(repeating: 255))
                 row[i] = UInt8(clipped.x + 0.5)

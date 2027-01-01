@@ -17,14 +17,23 @@ import AppKit
         }
         for landscape in Landscape.allCases {
             let recipe = Recipe(landscape: landscape)
-            func pixels(_ recipe: Recipe, _ day: Double, _ sky: Sky = .clear) throws -> Data {
-                let art = try Engine.render(recipe, day: day, hour: 12, sky: sky, width: 160)
+            func pixels(_ recipe: Recipe, _ day: Double, _ sky: Sky = .clear, hour: Double = 12) throws -> Data {
+                let art = try Engine.render(recipe, day: day, hour: hour, sky: sky, width: 160)
                 return art.dataProvider!.data! as Data
             }
             let first = try pixels(recipe, 1)
             let last = try pixels(recipe, 366)
             precondition(first == last)
-            for season in Season.all { _ = try pixels(recipe, Double(season.middle)) }
+            for hour in [12.0, 23.0] {
+                var previous = try pixels(recipe, Double(Season.all.last!.middle) + hour / 24, hour: hour)
+                for season in Season.all {
+                    let next = try pixels(recipe, Double(season.middle) + hour / 24, hour: hour)
+                    let delta = zip(previous, next).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+                    // A single changed pixel or a rounding difference is not a visible transition.
+                    precondition(delta > next.count, "Indistinct preview at kō \(season.number), \(landscape), \(hour)")
+                    previous = next
+                }
+            }
             let reference = try pixels(recipe, 127)
             for key in [\Recipe.pigment, \.paper, \.wetness, \.brushwork, \.softness, \.warmth] {
                 var next = recipe
