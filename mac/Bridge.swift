@@ -14,6 +14,18 @@ public func menuRadius(_ host: NSView, _ radius: Double) {
   }
 }
 
+@MainActor @_cdecl("ss_menu_fade")
+public func menuFade(_ host: NSView, _ open: Bool) {
+  guard let panel = host.window, !reduceMotion() else { return }
+  if open { panel.alphaValue = 0 }
+  // Coffee releases a dismissed system menu after its 150 ms fade.
+  NSAnimationContext.runAnimationGroup { context in
+    context.duration = open ? 0.2 : 0.15
+    context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    panel.animator().alphaValue = open ? 1 : 0
+  }
+}
+
 @MainActor @_cdecl("ss_reduce_motion")
 public func reduceMotion() -> Bool {
   NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

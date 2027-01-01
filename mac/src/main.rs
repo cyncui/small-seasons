@@ -5,6 +5,7 @@ mod panel;
 mod wallpaper;
 unsafe extern "C" {
     fn ss_menu_radius(host: *mut std::ffi::c_void, radius: f64);
+    fn ss_menu_fade(host: *mut std::ffi::c_void, open: bool);
     fn ss_reduce_motion() -> bool;
     fn ss_render(
         pond: i32,
@@ -59,16 +60,26 @@ impl Request {
         (day, text.split('|').map(String::from).collect())
     }
 }
+fn reduced_motion() -> bool {
+    // All panel updates run on AppKit's main thread.
+    unsafe { ss_reduce_motion() }
+}
+
 struct Panel {
     id: StatusItemId,
     req: Request,
     current: Option<Request>,
     pixels: Option<Pixels>,
+    previous: Option<(Pixels, std::time::Instant)>,
     busy: bool,
-    drawer: panel::Drawer,
+    drawer: panel::Reveal,
+    notice: panel::Reveal,
+    notice_text: String,
+    cancel_button: panel::Reveal,
     dark: bool,
     renders: Cell<usize>,
     arrows: bool,
+    hovered: Option<&'static str>,
     visible: bool,
     sampling: bool,
     wallpaper: wallpaper::Wallpaper,
@@ -80,11 +91,16 @@ impl Panel {
             req: START,
             current: None,
             pixels: None,
+            previous: None,
             busy: false,
-            drawer: panel::Drawer::default(),
+            drawer: panel::Reveal::default(),
+            notice: panel::Reveal::default(),
+            notice_text: String::new(),
+            cancel_button: panel::Reveal::default(),
             dark: false,
             renders: Cell::new(0),
             arrows: false,
+            hovered: None,
             visible: true,
             sampling: true,
             wallpaper: wallpaper::Wallpaper::default(),
@@ -107,8 +123,7 @@ impl Panel {
                     && req.sky == s.req.sky
                 {
                     if let Some(pixels) = pixels {
-                        s.pixels = Some(pixels);
-                        s.current = Some(req);
+                        s.show_painting(req, pixels);
                     } else if s.req == req {
                         s.wallpaper.message = "couldn’t load the painting".into();
                         return;
@@ -139,12 +154,17 @@ fn install(cx: &mut Cx) -> (StatusItemId, Slot) {
     let listener = cx.new(());
     let state = slot.clone();
     cx.on_status_item_popover(id, &listener, move |_, open, cx| {
-        if open
-            && !cx.is_headless()
+        if !cx.is_headless()
             && let Some(w) = cx.status_item_popover_window(id)
         {
-            // Coffee keeps the host alive while the popover is open.
-            unsafe { ss_menu_radius(cx.ns_view(w), panel::MENU_RADIUS.into()) };
+            let host = cx.ns_view(w);
+            // Coffee retains this host through the closing fade.
+            unsafe {
+                if open {
+                    ss_menu_radius(host, panel::MENU_RADIUS.into());
+                }
+                ss_menu_fade(host, open);
+            }
         }
         if let Some(p) = state.get() {
             p.update(cx, |s, cx| {
@@ -152,7 +172,11 @@ fn install(cx: &mut Cx) -> (StatusItemId, Slot) {
                 if open {
                     s.sync(cx);
                 } else {
+                    s.hovered = None;
                     s.drawer.finish();
+                    s.notice.finish();
+                    s.cancel_button.finish();
+                    s.previous = None;
                 }
             });
         }
