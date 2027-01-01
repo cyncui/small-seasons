@@ -12,10 +12,12 @@ final class Desktop {
         let options: Options
         let set: (URL, Options) throws -> Void
 
-        @MainActor static func primary() -> Display? {
-            // NSScreen.main follows keyboard focus, which may be on another monitor.
-            guard let screen = NSScreen.screens.first,
-                  let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+        @MainActor static func connected() -> [Display] {
+            NSScreen.screens.compactMap(snapshot)
+        }
+
+        @MainActor private static func snapshot(_ screen: NSScreen) -> Display? {
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
                   let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue()
             else { return nil }
             let workspace = NSWorkspace.shared
@@ -32,8 +34,8 @@ final class Desktop {
         case noDisplay, changed, missingOriginal, invalidImage
         var errorDescription: String? {
             switch self {
-            case .noDisplay: return "The primary display isn’t available."
-            case .changed: return "The desktop changed. Automatic updates have stopped."
+            case .noDisplay: return "No display is available."
+            case .changed: return "The desktop changed. Its wallpaper was left alone."
             case .missingOriginal: return "The previous picture is unavailable. Choose a wallpaper in System Settings."
             case .invalidImage: return "The new painting couldn’t be saved. Your desktop is unchanged."
             }
@@ -78,57 +80,84 @@ final class Desktop {
     }
 
     private let root: URL
-    private let display: () -> Display?
+    private let displays: () -> [Display]
     private let files = FileManager.default
+    private var frames: URL { root.appendingPathComponent("Frames", isDirectory: true) }
+    private var latest: UUID?
+    private(set) var updateError: Error?
+
+    private func picture(_ id: UUID) -> URL {
+        frames.appendingPathComponent(id.uuidString + ".jpg")
+    }
 
     convenience init() {
         let folder = URL.applicationSupportDirectory
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Woodland")
             .appendingPathComponent("Wallpaper")
-        self.init(root: folder, display: Display.primary)
+        self.init(root: folder, displays: Display.connected)
     }
 
-    init(root: URL, display: @escaping () -> Display?) {
+    init(root: URL, displays: @escaping () -> [Display]) {
         self.root = root
-        self.display = display
+        self.displays = displays
     }
 
-    private func folder(_ screen: Display) -> URL {
-        root.appendingPathComponent(screen.id, isDirectory: true)
+    private func records(_ id: String) -> URL {
+        root.appendingPathComponent(id, isDirectory: true).appendingPathComponent("desktop.json")
     }
 
-    private func records(_ screen: Display) -> URL {
-        folder(screen).appendingPathComponent("desktop.json")
+    private func record(_ id: String) -> Record? {
+        guard let data = try? Data(contentsOf: records(id)) else { return nil }
+        return (try? JSONDecoder().decode([Record].self, from: data))?.last
     }
 
-    private func picture(_ id: UUID, on screen: Display) -> URL {
-        folder(screen).appendingPathComponent(id.uuidString + ".jpg")
+    // A different Space can still point at an older frame or one inherited
+    // from another monitor. Earlier builds used the display UUID as the folder.
+    private func isFrame(_ image: URL?) -> Bool {
+        guard let url = image?.standardizedFileURL, url.isFileURL, url.pathExtension == "jpg",
+              UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil else { return false }
+        let folder = url.deletingLastPathComponent()
+        return folder == frames.standardizedFileURL ||
+            (folder.deletingLastPathComponent().path == root.standardizedFileURL.path &&
+             UUID(uuidString: folder.lastPathComponent) != nil)
     }
 
-    private func active(_ screen: Display) -> Record? {
-        guard let current = screen.image, current.isFileURL,
-              let data = try? Data(contentsOf: records(screen)),
-              let saved = try? JSONDecoder().decode([Record].self, from: data)
-        else { return nil }
-        return saved.first { picture($0.id, on: screen).standardizedFileURL == current.standardizedFileURL }
+    private func original(_ screen: Display) -> Original? {
+        guard isFrame(screen.image) else { return Original(screen) }
+        let saved = record(screen.id)?.original
+        if let url = saved?.url, isFrame(url) {
+            return record(url.deletingLastPathComponent().lastPathComponent)?.original
+        }
+        return saved
+    }
+
+    private func managed(_ screen: Display) -> Bool {
+        isFrame(screen.image) && record(screen.id) != nil
     }
 
     func stillOurs() -> Bool {
-        guard let screen = display() else { return false }
-        return active(screen) != nil
+        displays().contains(where: managed)
     }
 
     var canRestore: Bool {
-        guard let screen = display() else { return false }
-        return active(screen)?.original?.available == true
+        displays().contains { isFrame($0.image) && original($0)?.available == true }
     }
 
     func restore() throws {
-        guard let screen = display() else { throw Failure.noDisplay }
-        guard let record = active(screen) else { throw Failure.changed }
-        guard let previous = record.original, previous.available else { throw Failure.missingOriginal }
-        try screen.set(previous.url, previous.options)
-        try? files.removeItem(at: records(screen))
+        let screens = displays()
+        guard !screens.isEmpty else { throw Failure.noDisplay }
+        let managed = screens.filter(self.managed)
+        guard !managed.isEmpty else { throw Failure.changed }
+        let targets = managed.compactMap { screen -> (Display, Original)? in
+            guard let previous = original(screen), previous.available else { return nil }
+            return (screen, previous)
+        }
+        guard !targets.isEmpty else { throw Failure.missingOriginal }
+        for (screen, previous) in targets {
+            try current(screen, allowing: previous.url).set(previous.url, previous.options)
+            try? files.removeItem(at: records(screen.id))
+        }
+        latest = nil
     }
 
     func apply(_ image: CGImage) throws {
@@ -139,31 +168,66 @@ final class Desktop {
         try install(image, automatic: true)
     }
 
+    private func current(_ screen: Display, allowing target: URL) throws -> Display {
+        guard let now = displays().first(where: { $0.id == screen.id }),
+              now.image == screen.image || now.image == target else { throw Failure.changed }
+        return now
+    }
+
     private func install(_ image: CGImage, automatic: Bool) throws {
-        guard let screen = display() else { throw Failure.noDisplay }
-        let old = active(screen)
-        if automatic && old == nil { throw Failure.changed }
-        let previous = old == nil ? Original(screen) : old?.original
-        let next = Record(id: UUID(), original: previous)
-        let url = picture(next.id, on: screen)
-        try files.createDirectory(at: folder(screen), withIntermediateDirectories: true)
-        // Keep the active frame while preparing its successor. A fresh URL also
-        // keeps the system from reusing a cached image from another hour.
-        let keep = [screen.image, previous?.url].compactMap { $0?.standardizedFileURL }
-        for entry in try files.contentsOfDirectory(at: folder(screen), includingPropertiesForKeys: nil)
-            where entry.pathExtension == "jpg" && UUID(uuidString: entry.deletingPathExtension().lastPathComponent) != nil
-                && !keep.contains(entry.standardizedFileURL) {
+        let screens = displays()
+        guard !screens.isEmpty else { throw Failure.noDisplay }
+        if automatic && !screens.contains(where: managed) {
+            throw Failure.changed
+        }
+        try files.createDirectory(at: frames, withIntermediateDirectories: true)
+        let keep = screens.compactMap { $0.image?.standardizedFileURL }
+        for entry in try files.contentsOfDirectory(at: frames, includingPropertiesForKeys: nil)
+            where isFrame(entry) && !keep.contains(entry.standardizedFileURL) {
             try? files.removeItem(at: entry)
         }
-        try save(image, to: url)
-        // Journal both candidates across the non-atomic AppKit handoff. On
-        // relaunch the display URL determines which one actually took effect.
-        let candidates = [old, next].compactMap { $0 }
-        try JSONEncoder().encode(candidates).write(to: records(screen), options: .atomic)
-        guard let now = display(), now.id == screen.id, now.image == screen.image else { throw Failure.changed }
-        try now.set(url, [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
-                          .allowClipping: true])
-        try? JSONEncoder().encode([next]).write(to: records(screen), options: .atomic)
+        let id = UUID()
+        try save(image, to: picture(id))
+        try distribute(id, to: screens, automatic: automatic)
+    }
+
+    func syncSpaces() throws -> Bool {
+        guard let latest, files.isReadableFile(atPath: picture(latest).path) else { return false }
+        try distribute(latest, to: displays(), automatic: true)
+        return true
+    }
+
+    private func distribute(_ id: UUID, to screens: [Display], automatic: Bool) throws {
+        let url = picture(id)
+        updateError = nil
+        for screen in screens {
+            if automatic && record(screen.id) != nil && (screen.image == url || !isFrame(screen.image)) { continue }
+            do {
+                try install(Record(id: id, original: original(screen)), on: screen)
+                latest = id
+            } catch { updateError = error }
+        }
+        if latest != id { throw updateError ?? Failure.changed }
+    }
+
+    private func install(_ next: Record, on screen: Display) throws {
+        let url = picture(next.id)
+        let journal = records(screen.id)
+        try files.createDirectory(at: journal.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let previous = try? Data(contentsOf: journal)
+        try JSONEncoder().encode([next]).write(to: journal, options: .atomic)
+        do {
+            let now = try current(screen, allowing: url)
+            // macOS may have propagated the first screen's change to this one.
+            if now.image != url {
+                try now.set(url, [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
+                                  .allowClipping: true])
+            }
+        } catch {
+            if let previous { try? previous.write(to: journal, options: .atomic) }
+            else { try? files.removeItem(at: journal) }
+            throw error
+        }
     }
 
     private func save(_ image: CGImage, to url: URL) throws {

@@ -10,6 +10,8 @@ run `./build.sh check` for the signed test build, Rust format and Clippy checks,
 
 the menu bar leaf opens the painting at local time. open the landscape menu to choose cedar bank or iris pond. click the arrows or press left and right to preview all 72 microseasons. a focused slider uses those keys for adjustments. the time slider changes the light. the weather menu previews clear skies, mist or rain. reset preview returns to the clock and keeps paint adjustments. cancel discards edits.
 
-set wallpaper applies the recipe to the primary display. it refreshes about every 15 minutes while the app runs and on wake and clock changes. pause holds the last frame. if you change the desktop manually the app stops updating it. the ellipsis offers restore when the previous file is readable. quitting leaves the current image in place. simulated weather is preview only.
+set wallpaper applies one painting to all connected displays. the app refreshes it about every 15 minutes, on wake, and when the clock or display configuration changes. returning to a Space with an older Small Seasons painting brings it up to date. pause holds the last frame.
+
+a manual wallpaper change on a managed display leaves that desktop alone. the other displays continue updating. restore uses each connected display’s previous picture and settings when the file is still readable. quitting leaves the current image in place. simulated weather is preview only.
 
 each landscape blends eight paintings with subtle changes in reflected light across 72 approximate seasonal periods. no location, live weather service, login item or remote painting service is used.

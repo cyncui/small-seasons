@@ -34,7 +34,11 @@ private final class Fake {
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         let frame = ctx.makeImage()!
         let fake = Fake()
-        let controller = Desktop(root: root, display: fake.target)
+        let external = Fake()
+        external.id = "display-two"
+        external.present = false
+        func screens() -> [Desktop.Display] { [fake.target(), external.target()].compactMap { $0 } }
+        let controller = Desktop(root: root, displays: screens)
         fake.url = original
         fake.options = [.imageScaling: NSImageScaling.scaleNone.rawValue, .allowClipping: false, .fillColor: NSColor.cyan]
         precondition(!controller.stillOurs() && !controller.canRestore)
@@ -42,7 +46,7 @@ private final class Fake {
         precondition(controller.stillOurs() && controller.canRestore)
         let first = fake.url!
         precondition(first != original && fake.options[.allowClipping] as? Bool == true)
-        let newSession = Desktop(root: root, display: fake.target)
+        let newSession = Desktop(root: root, displays: screens)
         for _ in 1...6 { try newSession.refresh(frame) }
         let active = fake.url
         precondition(first != active)
@@ -65,9 +69,37 @@ private final class Fake {
         precondition(fake.options[.imageScaling] as? UInt == NSImageScaling.scaleNone.rawValue)
         precondition(fake.options[.fillColor] as? NSColor == .cyan)
         try controller.apply(frame)
+        let stale = fake.url
+        external.url = replacement
+        external.present = true
+        try controller.refresh(frame)
+        precondition(fake.url == external.url && external.writes == 1)
+        let refreshed = fake.url
+        let countBeforeSwitch = fake.writes
+        external.url = stale
+        let synced = try controller.syncSpaces()
+        precondition(synced && external.url == refreshed && fake.writes == countBeforeSwitch)
+        fake.present = false
+        try controller.refresh(frame)
+        fake.present = true
+        try newSession.refresh(frame)
+        precondition(fake.url == external.url && fake.url != refreshed)
+        fake.url = original
+        try newSession.refresh(frame)
+        precondition(fake.url == original && external.url != original)
         try controller.apply(frame)
-        try controller.restore()
-        precondition(fake.url == original)
+        precondition(fake.url == external.url)
+        fake.reject = true
+        let beforeFailure = fake.url
+        try controller.refresh(frame)
+        precondition(controller.updateError is CocoaError)
+        precondition(fake.url == beforeFailure && external.url != beforeFailure)
+        fake.reject = false
+        _ = try controller.syncSpaces()
+        precondition(fake.url == external.url && controller.updateError == nil)
+        try newSession.restore()
+        precondition(fake.url == original && external.url == replacement)
+        external.present = false
         try controller.apply(frame)
         let count = fake.writes
         var reads = 0
@@ -93,6 +125,6 @@ private final class Fake {
         try controller.refresh(frame)
         precondition(controller.stillOurs() && !controller.canRestore)
         do { try controller.restore(); fatalError() } catch Desktop.Failure.missingOriginal {}
-        print("pass — fake display only, original/options, relaunch, repeated apply and refresh, bounded cache, missing display/image, OS rejection, monitor changes and manual wallpaper races")
+        print("pass — fake display only, original/options, relaunch, repeated apply and refresh, bounded cache, missing display/image, OS rejection, monitor changes, stale Spaces, independent restore and manual wallpaper races")
     }
 }
