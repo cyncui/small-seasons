@@ -3,6 +3,10 @@ import AppKit
 @main @MainActor enum Render {
     static func main() throws {
         precondition(Season.all.count == 72)
+        precondition(Season.all.allSatisfy { $0.title.first?.isUppercase == true })
+        let spring = Moment(day: 87, minute: 720)
+        precondition(spring.season.title == "First Cherry Blossoms" && spring.date == "Mar 28")
+        precondition(spring.time == "12:00 PM" && Moment(day: 1, minute: 0).time == "12:00 AM")
         for d in 1...365 {
             var m = Moment(day: d, minute: 0)
             let a = m.season

@@ -183,7 +183,16 @@ pub(super) fn run(cx: &mut Cx) {
     }
     check_material(cx, w, false);
     let mut d = cx.driver(w);
-    std::fs::write("frames/coffee-tree.txt", d.tree(None)).unwrap();
+    let tree = d.tree(None);
+    for label in [
+        "First Cherry Blossoms",
+        "Mar 28  ·  Kō 11  ·  Preview",
+        "12:20 PM",
+        "Reset Preview",
+    ] {
+        assert!(tree.contains(label), "missing {label}");
+    }
+    std::fs::write("frames/coffee-tree.txt", tree).unwrap();
     d.shot("frames/coffee-spring.png");
     let paint = d.anchor("paint").unwrap();
     let reset = d.anchor("primary").unwrap();
@@ -199,7 +208,7 @@ pub(super) fn run(cx: &mut Cx) {
     assert_eq!(frames, d.frames_drawn());
     drop(d);
     let menu = open_menu(cx, w, "landscape");
-    assert!(menu.contains("iris pond  ✓") && menu.contains("cedar bank"));
+    assert!(menu.contains("Iris Pond  ✓") && menu.contains("Cedar Bank"));
     assert!(p.read(cx).req.pond);
     cx.driver(w).key("escape");
     assert!(cx.status_item_popover_window(id).is_some());
@@ -209,7 +218,7 @@ pub(super) fn run(cx: &mut Cx) {
     check_action_contrast(cx, w);
     settle(cx, w, p);
     assert!(!p.read(cx).req.pond);
-    assert!(open_menu(cx, w, "landscape").contains("cedar bank  ✓"));
+    assert!(open_menu(cx, w, "landscape").contains("Cedar Bank  ✓"));
     cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert!(p.read(cx).req.pond);
@@ -226,16 +235,16 @@ pub(super) fn run(cx: &mut Cx) {
     }
     assert_eq!(cx.driver(w).anchor("time"), Some(time));
     let menu = open_menu(cx, w, "weather");
-    assert!(menu.contains("clear  ✓") && menu.contains("mist") && menu.contains("rain"));
+    assert!(menu.contains("Clear  ✓") && menu.contains("Mist") && menu.contains("Rain"));
     assert_eq!(p.read(cx).req.sky, 0);
     cx.driver(w).command("menu 2");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.sky, 2);
-    assert!(open_menu(cx, w, "weather").contains("rain  ✓"));
+    assert!(open_menu(cx, w, "weather").contains("Rain  ✓"));
     cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.sky, 1);
-    assert!(open_menu(cx, w, "weather").contains("mist  ✓"));
+    assert!(open_menu(cx, w, "weather").contains("Mist  ✓"));
     cx.driver(w).key("escape");
     for (x, minute) in [(47., 0), (285., 1439)] {
         cx.driver(w).click(x, time_y);
@@ -302,16 +311,16 @@ pub(super) fn run(cx: &mut Cx) {
     settle(cx, w, p);
     assert!(!p.read(cx).sampling && p.read(cx).wallpaper.saved.is_none());
     assert_eq!(p.read(cx).req.levels[0], 0.73);
-    assert_eq!(p.read(cx).action().1, "set wallpaper");
+    assert_eq!(p.read(cx).action().1, "Set Wallpaper");
     check_action_contrast(cx, w);
     cx.driver(w).shot("frames/now.png");
     cx.driver(w).click(273., action_y);
-    assert_eq!(p.read(cx).action().1, "pause updates");
+    assert_eq!(p.read(cx).action().1, "Pause Updates");
     cx.driver(w).click(273., action_y);
-    assert_eq!(p.read(cx).action().1, "resume updates");
+    assert_eq!(p.read(cx).action().1, "Resume Updates");
     cx.driver(w).shot("frames/paused.png");
     p.update(cx, |s, _| {
-        s.wallpaper.message = "the desktop changed. automatic updates have stopped.".into()
+        s.wallpaper.message = "The desktop changed. Automatic updates have stopped.".into()
     });
     settle(cx, w, p);
     assert_eq!(cx.window_frame(w).h, 379.);

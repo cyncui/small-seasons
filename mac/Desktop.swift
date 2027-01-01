@@ -32,10 +32,10 @@ final class Desktop {
         case noDisplay, changed, missingOriginal, invalidImage
         var errorDescription: String? {
             switch self {
-            case .noDisplay: return "the primary display isn’t available."
-            case .changed: return "the desktop changed. automatic updates have stopped."
-            case .missingOriginal: return "the previous picture is unavailable. choose a wallpaper in System Settings."
-            case .invalidImage: return "the new painting couldn’t be saved. your desktop is unchanged."
+            case .noDisplay: return "The primary display isn’t available."
+            case .changed: return "The desktop changed. Automatic updates have stopped."
+            case .missingOriginal: return "The previous picture is unavailable. Choose a wallpaper in System Settings."
+            case .invalidImage: return "The new painting couldn’t be saved. Your desktop is unchanged."
             }
         }
     }

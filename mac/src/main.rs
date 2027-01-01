@@ -125,7 +125,7 @@ impl Panel {
                     if let Some(pixels) = pixels {
                         s.show_painting(req, pixels);
                     } else if s.req == req {
-                        s.wallpaper.message = "couldn’t load the painting".into();
+                        s.wallpaper.message = "Couldn’t load the painting.".into();
                         return;
                     }
                 }

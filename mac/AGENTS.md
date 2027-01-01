@@ -13,3 +13,5 @@ use the plain leaf in the macOS menu bar. keep the top-right menu to a single ci
 use downward chevrons only for controls that open menus. open each dropdown below its control, with the current choice checked. dismissal leaves the choice unchanged.
 
 fade one painting into the native menu glass. use the arrows to preview other microseasons and keep thumbnails in the gallery.
+
+use title case for season names, controls, menus and tooltips, sentence case for messages, and uppercase AM and PM. keep internal keys separate from display text.

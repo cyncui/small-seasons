@@ -26,9 +26,9 @@ enum Engine {
         case invalidInput, unavailableArt, drawing
         var errorDescription: String? {
             switch self {
-            case .invalidInput: return "the painting settings are out of range."
-            case .unavailableArt: return "a seasonal painting is missing or unreadable."
-            case .drawing: return "couldn’t finish the painting."
+            case .invalidInput: return "The painting settings are out of range."
+            case .unavailableArt: return "A seasonal painting is missing or unreadable."
+            case .drawing: return "Couldn’t finish the painting."
             }
         }
     }
