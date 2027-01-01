@@ -4,7 +4,7 @@ import AppKit
     private(set) var busy = false
     private(set) var refreshing = false
     private(set) var saved: Recipe?
-    private(set) var paused: Bool
+    private(set) var paused = false
     private(set) var restorable = false
     var message: String?
     private let desktop: Desktop
@@ -32,15 +32,18 @@ import AppKit
     init(desktop: Desktop, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.desktop = desktop
-        let stored = defaults.data(forKey: "painting").flatMap { try? JSONDecoder().decode(Recipe.self, from: $0) }
-        self.saved = stored
-        self.paused = stored != nil && defaults.bool(forKey: "paused")
         super.init()
         checkDesktop()
     }
 
     func checkDesktop() {
-        if saved != nil && !desktop.stillOurs() { clear() }
+        // A transient desktop mismatch should suspend updates without erasing the recipe.
+        if !desktop.stillOurs() {
+            saved = nil
+        } else if saved == nil {
+            saved = defaults.data(forKey: "painting").flatMap { try? JSONDecoder().decode(Recipe.self, from: $0) }
+        }
+        paused = saved != nil && defaults.bool(forKey: "paused")
         restorable = desktop.canRestore
     }
 
@@ -57,9 +60,9 @@ import AppKit
     }
 
     func refresh() {
-        guard saved != nil, !paused, !busy, !refreshing else { return }
+        guard !busy, !refreshing else { return }
         checkDesktop()
-        if let saved { paint(saved, automatic: true) }
+        if let saved, !paused { paint(saved, automatic: true) }
     }
 
     func apply(_ recipe: Recipe) {
