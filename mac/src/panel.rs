@@ -158,6 +158,13 @@ impl Panel {
         self.current = Some(req);
     }
 
+    fn step_season(&mut self, direction: i32, cx: &mut Cx) {
+        cx.blur();
+        self.sampling = true;
+        self.req.day = self.req.caption(direction).0;
+        self.refresh(cx);
+    }
+
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
         let (key, title) = if clock { ("time", "Time") } else { KNOBS[i] };
@@ -337,6 +344,8 @@ impl View for Panel {
             .layer_corners()
             .clip()
             .bg(base.alpha(if dark { 0.32 } else { 0.48 }))
+            .on_key("left", |s: &mut Panel, _, cx| s.step_season(-1, cx))
+            .on_key("right", |s: &mut Panel, _, cx| s.step_season(1, cx))
             .on_key("tab", |s: &mut Panel, _, cx| {
                 let next = if s.drawer.open {
                     KNOBS
@@ -444,11 +453,7 @@ impl View for Panel {
                     "Next Season"
                 },
             )
-            .on_click(move |s: &mut Panel, _, cx| {
-                s.sampling = true;
-                s.req.day = s.req.caption(if left { -1 } else { 1 }).0;
-                s.refresh(cx);
-            })
+            .on_click(move |s: &mut Panel, _, cx| s.step_season(if left { -1 } else { 1 }, cx))
         };
         let title_width = text_width(&meta[0], 23., 400, serif);
         let title_size = 23. * (259. / title_width).min(1.);

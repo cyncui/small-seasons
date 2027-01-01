@@ -207,6 +207,12 @@ pub(super) fn run(cx: &mut Cx) {
     }
     assert_eq!(frames, d.frames_drawn());
     drop(d);
+    cx.driver(w).key("left");
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req.day, 82);
+    cx.driver(w).key("right");
+    settle(cx, w, p);
+    assert_eq!(p.read(cx).req, START);
     let menu = open_menu(cx, w, "landscape");
     assert!(menu.contains("Iris Pond  ✓") && menu.contains("Cedar Bank"));
     assert!(p.read(cx).req.pond);
@@ -257,6 +263,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).key("left");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.minute, minute - 15);
+    assert_eq!(p.read(cx).req.day, 92);
     click_drawer(cx, w, p, paint.x + paint.w / 2., paint.y + 1., 534.);
     assert!(p.read(cx).drawer.open);
     check_material(cx, w, true);
@@ -303,7 +310,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).click(305., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 227);
-    cx.driver(w).click(340., 190.);
+    cx.driver(w).key("right");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 232);
     assert!(!p.read(cx).drawer.open);
@@ -328,9 +335,26 @@ pub(super) fn run(cx: &mut Cx) {
     settle(cx, w, p);
     assert!(p.read(cx).wallpaper.message.is_empty());
     assert_eq!(cx.window_frame(w).h, 327.);
+    p.update(cx, |s, cx| {
+        s.req.day = 365;
+        s.req.minute = 23 * 60;
+        s.refresh(cx);
+    });
+    settle(cx, w, p);
+    cx.driver(w).shot("frames/antlers.png");
+    let winter = cx.driver(w).pixels();
     cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert!(p.read(cx).sampling);
+    assert_eq!(p.read(cx).req.day, 2);
+    assert!(cx.driver(w).tree(None).contains("Wheat Stirs Beneath Snow"));
+    cx.driver(w).shot("frames/snow.png");
+    let snow = cx.driver(w).pixels();
+    // Sample the painting between the toolbar and title.
+    let row = (winter.height / 4 * winter.width * 4) as usize;
+    let strip = row..row + winter.width as usize * 4;
+    assert!(winter.bgra[strip.clone()] != snow.bgra[strip]);
+    assert!(p.read(cx).wallpaper.paused);
     cx.driver(w).key("escape");
     assert!(cx.status_item_popover_window(id).is_none());
     let (_, preview) = p.read(cx).req.caption(0);
