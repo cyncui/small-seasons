@@ -36,9 +36,10 @@ fn open_menu(cx: &mut Cx, w: WindowId, key: &str) -> String {
 fn settle(cx: &mut Cx, window: WindowId, p: Entity<Panel>) {
     let start = Instant::now();
     loop {
-        cx.driver(window).settle();
+        // Coffee caps a single driver pass even if a timed fade is still drawing.
+        let idle = cx.driver(window).settle() == 0;
         let panel = p.read(cx);
-        if panel.current == Some(panel.req) && !panel.busy {
+        if idle && panel.current == Some(panel.req) && !panel.busy {
             return;
         }
         assert!(start.elapsed().as_secs() < 4, "render timed out");
@@ -93,8 +94,12 @@ fn check_segments(cx: &mut Cx, w: WindowId) {
         );
         let x = hit.x + hit.w / 2.;
         let mut sample = |y| {
+            let before = d.frames_drawn();
             d.move_to(x, y);
             d.settle();
+            if y > hit.y && !reduced_motion() {
+                assert!(d.frames_drawn() > before + 1, "{key} hover snapped");
+            }
             let shot = d.pixels();
             let scale = shot.width as f32 / 376.;
             [1., 5.].map(|dy| {
@@ -109,16 +114,16 @@ fn check_segments(cx: &mut Cx, w: WindowId) {
     }
 }
 
-fn click_drawer(cx: &mut Cx, w: WindowId, x: f32, y: f32, height: f32) {
+fn click_drawer(cx: &mut Cx, w: WindowId, p: Entity<Panel>, x: f32, y: f32, height: f32) {
     let mut d = cx.driver(w);
     let before = d.frames_drawn();
     d.click(x, y);
     let frames = d.frames_drawn() - before;
-    if !unsafe { ss_reduce_motion() } {
+    if !reduced_motion() {
         assert!(frames > 3, "paint drawer jumped to its final height");
     }
-    assert_eq!(d.settle(), 0, "paint drawer kept redrawing");
     drop(d);
+    settle(cx, w, p);
     assert_eq!(cx.window_frame(w).h, height);
 }
 
@@ -208,9 +213,17 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).command("menu 1");
     settle(cx, w, p);
     assert!(p.read(cx).req.pond);
+    let before = p.read(cx).renders.get();
     cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.day, 92);
+    assert!(p.read(cx).previous.is_none());
+    if !reduced_motion() {
+        assert!(
+            p.read(cx).renders.get() - before > 3,
+            "season jumped without blending"
+        );
+    }
     assert_eq!(cx.driver(w).anchor("time"), Some(time));
     let menu = open_menu(cx, w, "weather");
     assert!(menu.contains("clear  ✓") && menu.contains("mist") && menu.contains("rain"));
@@ -235,7 +248,7 @@ pub(super) fn run(cx: &mut Cx) {
     cx.driver(w).key("left");
     settle(cx, w, p);
     assert_eq!(p.read(cx).req.minute, minute - 15);
-    click_drawer(cx, w, paint.x + paint.w / 2., paint.y + 1., 534.);
+    click_drawer(cx, w, p, paint.x + paint.w / 2., paint.y + 1., 534.);
     assert!(p.read(cx).drawer.open);
     check_material(cx, w, true);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
@@ -274,7 +287,7 @@ pub(super) fn run(cx: &mut Cx) {
     check_material(cx, w, true);
     cx.driver(w).shot("frames/coffee-mist.png");
     assert_eq!(cx.window_frame(w).h, 534.);
-    click_drawer(cx, w, 332., 345., 327.);
+    click_drawer(cx, w, p, 332., 345., 327.);
     check_material(cx, w, false);
     assert_eq!(cx.driver(w).anchor("paint"), Some(paint));
     assert_eq!(cx.driver(w).anchor("primary"), Some(reset));
@@ -300,10 +313,12 @@ pub(super) fn run(cx: &mut Cx) {
     p.update(cx, |s, _| {
         s.wallpaper.message = "the desktop changed. automatic updates have stopped.".into()
     });
-    cx.driver(w).settle();
+    settle(cx, w, p);
     assert_eq!(cx.window_frame(w).h, 379.);
     cx.driver(w).click(342., 343.);
+    settle(cx, w, p);
     assert!(p.read(cx).wallpaper.message.is_empty());
+    assert_eq!(cx.window_frame(w).h, 327.);
     cx.driver(w).click(340., 190.);
     settle(cx, w, p);
     assert!(p.read(cx).sampling);

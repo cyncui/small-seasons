@@ -15,32 +15,38 @@ const TITLE_Y: f32 = 167.;
 const ACTION_Y: f32 = TITLE_Y + 110.;
 const ACTION_TEXT: f32 = 13.;
 const DRAWER_HEIGHT: f32 = 207.;
-const DRAWER_DURATION: Duration = Duration::from_millis(300);
+const REVEAL_DURATION: Duration = Duration::from_millis(300);
 
 fn ease_in_out(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 
+fn progress(start: Instant, duration: Duration, cx: &mut Cx) -> f32 {
+    let elapsed = start.elapsed();
+    if elapsed < duration {
+        cx.next_frame(&cx.entity::<Panel>());
+    }
+    ease_in_out(elapsed.div_duration_f32(duration))
+}
+
 #[derive(Default)]
-pub(super) struct Drawer {
+pub(super) struct Reveal {
     pub open: bool,
     started: Option<Instant>,
 }
 
-impl Drawer {
+impl Reveal {
     pub fn set(&mut self, open: bool) {
         if open == self.open {
             return;
         }
-        // The menu runs on the main thread, where AppKit exposes Reduce Motion.
-        let reduced = unsafe { ss_reduce_motion() };
         self.open = open;
-        self.started = (!reduced).then(|| {
+        self.started = (!reduced_motion()).then(|| {
             let now = Instant::now();
             // Mirror the timeline when a second click reverses the fade.
             self.started.map_or(now, |start| {
-                now - DRAWER_DURATION.saturating_sub(now - start)
+                now - REVEAL_DURATION.saturating_sub(now - start)
             })
         });
     }
@@ -53,13 +59,10 @@ impl Drawer {
         let Some(start) = self.started else {
             return if self.open { 1. } else { 0. };
         };
-        let elapsed = start.elapsed();
-        if elapsed < DRAWER_DURATION {
-            cx.next_frame(&cx.entity::<Panel>());
-        } else {
+        let eased = progress(start, REVEAL_DURATION, cx);
+        if eased >= 1. {
             self.finish();
         }
-        let eased = ease_in_out(elapsed.div_duration_f32(DRAWER_DURATION));
         if self.open { eased } else { 1. - eased }
     }
 }
@@ -142,6 +145,18 @@ fn choice(
 }
 
 impl Panel {
+    pub(super) fn show_painting(&mut self, req: Request, pixels: Pixels) {
+        // Continuous slider renders should track the pointer without a second animation.
+        let changed = self
+            .current
+            .is_some_and(|old| old.pond != req.pond || old.sky != req.sky || old.day != req.day);
+        if changed && !reduced_motion() {
+            self.previous = self.pixels.take().map(|p| (p, Instant::now()));
+        }
+        self.pixels = Some(pixels);
+        self.current = Some(req);
+    }
+
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
         let key = if clock { "time" } else { KNOBS[i] };
@@ -269,23 +284,50 @@ impl View for Panel {
         let sans = Font::postscript("OpenRunde-Medium");
         let serif = Font::postscript("EspresserifVariable-Medium");
         let label = |t: &str, size: f32| text(t).size(size).font(sans).color(ink);
-        let tool = |content: Node| {
-            button(content)
+        // A critically damped response eases into hover and press states without overshoot.
+        let feedback = if reduced_motion() {
+            Spring::NONE
+        } else {
+            Spring {
+                duration: 0.18,
+                damping: 1.,
+            }
+        };
+        // Coffee applies .hover() after transitions, so update the target style on entry and exit.
+        let interactive = |n: Node, key: &'static str| {
+            n.transition(feedback)
+                .on_hover(move |s: &mut Panel, e, _| {
+                    if e.value > 0. {
+                        s.hovered = Some(key);
+                    } else if s.hovered == Some(key) {
+                        s.hovered = None;
+                    }
+                })
+                .on_press(move |s: &mut Panel, _, _| s.hovered = Some(key))
+        };
+        let pressed = cx.pressed_at().is_some();
+        let tone = |key, idle, hover, down| {
+            if self.hovered != Some(key) {
+                idle
+            } else if pressed {
+                down
+            } else {
+                hover
+            }
+        };
+        let tool = |content: Node, key| {
+            interactive(row().ax(Role::Button).p(4).child(content), key)
                 .rounded_full()
                 .circular()
-                .hover(|n| n.bg(ink.alpha(0.08)))
-                .active(|n| n.bg(ink.alpha(0.14)))
+                .bg(ink.alpha(tone(key, 0., 0.08, 0.14)))
         };
         let sf = |s: &str, z: f32| symbol(s).size(z).color(ink);
         let reveal = self.drawer.reveal(cx);
         let drawer_height = (DRAWER_HEIGHT * reveal).round();
         let content_height = ACTION_Y + ACTION_HEIGHT + ACTION_INSET + drawer_height;
-        let height = content_height
-            + if self.wallpaper.message.is_empty() {
-                0.
-            } else {
-                52.
-            };
+        self.notice.set(!self.wallpaper.message.is_empty());
+        let notice = self.notice.reveal(cx);
+        let height = content_height + (52. * notice).round();
         let root = stack()
             .self_start()
             .w(WIDTH)
@@ -311,13 +353,22 @@ impl View for Panel {
             })
             .on_key("cmd-q", |_: &mut Panel, _, cx| cx.quit());
         let root = if let Some(a) = self.pixels.as_ref() {
-            root.child(
-                stack()
-                    .w(WIDTH)
-                    .h(TITLE_Y + 42.)
-                    .fade_edges(0., 0., 142., 0.)
-                    .child(image(a).w(WIDTH).h(243).absolute()),
-            )
+            let art = |p: &Pixels| image(p).w(WIDTH).h(243).absolute();
+            let mut painting = stack()
+                .w(WIDTH)
+                .h(TITLE_Y + 42.)
+                .fade_edges(0., 0., 142., 0.);
+            let mut blend = 1.;
+            if let Some((old, start)) = &self.previous {
+                blend = progress(*start, Duration::from_millis(240), cx);
+                if blend < 1. {
+                    // Both textures share the translucent lower edge. Clear the old one gradually.
+                    painting = painting.child(art(old).opacity(1. - blend.powi(4)));
+                } else {
+                    self.previous = None;
+                }
+            }
+            root.child(painting.child(art(a).opacity(blend)))
         } else {
             root
         };
@@ -327,16 +378,20 @@ impl View for Panel {
         } else {
             IVORY.alpha(0.14)
         };
-        let selector = glass(
-            row()
-                .px(12)
-                .gap(7)
-                .child(sf(place_icon, 13.))
-                .child(label(place, 13.))
-                .child(sf("chevron.down", 10.)),
-            TOOL_HEIGHT,
-            toolbar_tint,
-        );
+        let selector = interactive(
+            glass(
+                row()
+                    .px(12)
+                    .gap(7)
+                    .child(sf(place_icon, 13.))
+                    .child(label(place, 13.))
+                    .child(sf("chevron.down", 10.)),
+                TOOL_HEIGHT,
+                toolbar_tint,
+            ),
+            "landscape",
+        )
+        .opacity(tone("landscape", 1., 0.92, 0.8));
         let selector = choice(
             selector,
             "landscape",
@@ -347,8 +402,8 @@ impl View for Panel {
             },
         );
         let vline = || row().w(1).h(15).bg(line);
-        let icon = |s: &str, title: &str| {
-            tool(sf(s, 14.))
+        let icon = |s: &str, title: &'static str| {
+            tool(sf(s, 14.), title)
                 .w(35)
                 .h(TOOL_HEIGHT)
                 .items_center()
@@ -361,7 +416,12 @@ impl View for Panel {
                 .w(TOOL_HEIGHT)
                 .on_click(|s: &mut Panel, _, cx| s.more(cx)),
             TOOL_HEIGHT,
-            toolbar_tint,
+            toolbar_tint.alpha(tone(
+                "more",
+                toolbar_tint.a,
+                toolbar_tint.a + 0.1,
+                toolbar_tint.a + 0.16,
+            )),
         )
         .key("menu");
         let root = root.child(at(selector, TOOL_INSET, TOOL_INSET)).child(at(
@@ -445,12 +505,12 @@ impl View for Panel {
                 TITLE_Y + 61.,
             ))
             .child(at(row().h(0.6).w(342).bg(line), 17., TITLE_Y + 95.));
-        let segment = |width: f32, selected: f32, content: Node| {
-            row()
+        let segment = |key, width: f32, selected: f32, content: Node| {
+            interactive(row(), key)
                 .w(width)
                 .h(ACTION_HEIGHT)
                 .p(FILL_INSET)
-                .active(|n| n.opacity(0.75))
+                .opacity(tone(key, 1., 1., 0.75))
                 .child(
                     content
                         .size_full()
@@ -458,14 +518,15 @@ impl View for Panel {
                         .justify_center()
                         .rounded_full()
                         .circular()
-                        .bg(line.alpha(line.a * selected))
-                        .hover(|n| n.bg(ink.alpha(0.08 + 0.11 * selected))),
+                        .transition(feedback)
+                        .bg(ink.alpha(tone(key, line.a * selected, 0.08 + 0.11 * selected, 0.20))),
                 )
         };
         let controls = pill(
             row()
                 .child(
                     segment(
+                        "paint",
                         84.,
                         reveal,
                         row()
@@ -483,6 +544,7 @@ impl View for Panel {
                 .child(vline())
                 .child(choice(
                     segment(
+                        "weather",
                         57.,
                         0.,
                         row()
@@ -504,41 +566,49 @@ impl View for Panel {
         );
         let (glyph, title) = self.action();
         let reset = glass(
-            button(
+            interactive(
                 row()
+                    .ax(Role::Button)
                     .gap(5)
-                    .items_center()
                     .child(sf(glyph, 14.).color(fg))
                     .child(label(title, ACTION_TEXT).color(fg)),
+                "primary",
             )
             .key("primary")
             .w(PRIMARY_WIDTH)
-            .hover(|n| n.bg(ink.alpha(0.84)))
-            .active(|n| n.bg(ink.alpha(0.74)))
             .label(title)
             .on_click(|s: &mut Panel, _, cx| s.primary(cx)),
             ACTION_HEIGHT,
-            ink.alpha(0.78),
+            ink.alpha(tone("primary", 0.78, 0.84, 0.74)),
         );
-        if self.edited() {
+        self.cancel_button.set(self.edited());
+        let cancel = self.cancel_button.reveal(cx);
+        if cancel > 0. {
             root = root.child(at(
-                tool(label("cancel", 12.).color(sub))
+                tool(label("cancel", 12.).color(sub), "cancel")
+                    .opacity(cancel)
                     .key("cancel")
                     .w(51)
                     .h(ACTION_HEIGHT)
                     .items_center()
                     .justify_center()
-                    .on_click(|s: &mut Panel, _, cx| s.cancel(cx)),
+                    .when(self.cancel_button.open, |n| {
+                        n.on_click(|s: &mut Panel, _, cx| s.cancel(cx))
+                    }),
                 161.,
                 ACTION_Y,
             ));
         }
-        if !self.wallpaper.message.is_empty() {
+        if self.notice.open && self.wallpaper.message != self.notice_text {
+            self.notice_text.clone_from(&self.wallpaper.message);
+        }
+        if notice > 0. {
             root = root.child(at(
                 row()
+                    .opacity(notice)
                     .gap(8)
                     .items_center()
-                    .child(label(&self.wallpaper.message, 12.).w(300))
+                    .child(label(&self.notice_text, 12.).w(300))
                     .child(icon("xmark", "dismiss").on_click(|s: &mut Panel, _, cx| s.dismiss(cx))),
                 17.,
                 content_height,
@@ -558,16 +628,22 @@ impl View for Panel {
                 .child(at(row().w(342).h(0.6).bg(line), 17., 0.))
                 .child(at(label("paint", 13.), 17., 13.))
                 .child(at(
-                    pill(row().w(51).child(label("done", 12.)), 26., dark)
-                        .on_click(|s: &mut Panel, _, _| s.drawer.set(false)),
+                    interactive(
+                        pill(row().w(51).child(label("done", 12.)), 26., dark),
+                        "done",
+                    )
+                    .opacity(tone("done", 1., 0.9, 0.75))
+                    .on_click(|s: &mut Panel, _, _| s.drawer.set(false)),
                     308.,
                     8.,
                 ))
                 .child(at(
-                    label("↺   reset", 12.).on_click(|s: &mut Panel, _, cx| {
-                        s.req.levels = START.levels;
-                        s.refresh(cx)
-                    }),
+                    interactive(label("↺   reset", 12.), "reset")
+                        .opacity(tone("reset", 1., 0.8, 0.65))
+                        .on_click(|s: &mut Panel, _, cx| {
+                            s.req.levels = START.levels;
+                            s.refresh(cx)
+                        }),
                     250.,
                     14.,
                 ));
