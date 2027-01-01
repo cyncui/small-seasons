@@ -67,20 +67,20 @@ impl Reveal {
     }
 }
 
-const LANDSCAPES: [(&str, &str); 2] = [("cedar bank", "tree"), ("iris pond", "water.waves")];
+const LANDSCAPES: [(&str, &str); 2] = [("Cedar Bank", "tree"), ("Iris Pond", "water.waves")];
 const WEATHER: [(&str, &str); 3] = [
-    ("clear", "sun.max"),
-    ("mist", "cloud.fog"),
-    ("rain", "cloud.rain"),
+    ("Clear", "sun.max"),
+    ("Mist", "cloud.fog"),
+    ("Rain", "cloud.rain"),
 ];
 
-const KNOBS: [&str; 6] = [
-    "pigment",
-    "paper",
-    "wetness",
-    "brushwork",
-    "softness",
-    "warmth",
+const KNOBS: [(&str, &str); 6] = [
+    ("pigment", "Pigment"),
+    ("paper", "Paper"),
+    ("wetness", "Wetness"),
+    ("brushwork", "Brushwork"),
+    ("softness", "Softness"),
+    ("warmth", "Warmth"),
 ];
 fn at(n: Node, x: f32, y: f32) -> Node {
     n.absolute().left(x).top(y)
@@ -111,6 +111,7 @@ fn pill(n: Node, height: f32, dark: bool) -> Node {
 fn choice(
     control: Node,
     key: &'static str,
+    title: &'static str,
     options: &'static [(&str, &str)],
     selected: usize,
     choose: fn(&mut Panel, usize),
@@ -118,14 +119,14 @@ fn choice(
     control
         .key(key)
         .ax(Role::PopUpButton)
-        .label(key)
+        .label(title)
         .ax_value(options[selected].0)
         .on_click(move |_: &mut Panel, _, cx| {
             let Some(mut anchor) = cx.anchor(key) else {
                 return;
             };
             let panel = cx.entity::<Panel>();
-            let mut menu = Menu::new(key);
+            let mut menu = Menu::new(title);
             for (i, &(title, icon)) in options.iter().enumerate() {
                 menu = menu
                     .item(title, "", &panel, move |s, _, cx| {
@@ -159,7 +160,7 @@ impl Panel {
 
     fn slider(&self, i: usize, cx: &mut Cx) -> Node {
         let clock = i == 6;
-        let key = if clock { "time" } else { KNOBS[i] };
+        let (key, title) = if clock { ("time", "Time") } else { KNOBS[i] };
         let (width, thumb_width, thumb_height, h) = if clock {
             (240., 30., 17., 7.)
         } else {
@@ -238,7 +239,7 @@ impl Panel {
             .w(width)
             .h(24)
             .ax(Role::Slider)
-            .label(key)
+            .label(title)
             .ax_value(v as f64)
             .on_press(change)
             .on_drag(change)
@@ -340,8 +341,8 @@ impl View for Panel {
                 let next = if s.drawer.open {
                     KNOBS
                         .iter()
-                        .position(|name| cx.is_focused(name))
-                        .map_or(KNOBS[0], |i| KNOBS.get(i + 1).copied().unwrap_or("time"))
+                        .position(|(key, _)| cx.is_focused(key))
+                        .map_or(KNOBS[0].0, |i| KNOBS.get(i + 1).map_or("time", |k| k.0))
                 } else {
                     "time"
                 };
@@ -395,6 +396,7 @@ impl View for Panel {
         let selector = choice(
             selector,
             "landscape",
+            "Landscape",
             &LANDSCAPES,
             r.pond as usize,
             |s, i| {
@@ -412,12 +414,12 @@ impl View for Panel {
                 .tooltip(title)
         };
         let menu = glass(
-            icon("ellipsis", "more")
+            icon("ellipsis", "More")
                 .w(TOOL_HEIGHT)
                 .on_click(|s: &mut Panel, _, cx| s.more(cx)),
             TOOL_HEIGHT,
             toolbar_tint.alpha(tone(
-                "more",
+                "More",
                 toolbar_tint.a,
                 toolbar_tint.a + 0.1,
                 toolbar_tint.a + 0.16,
@@ -437,9 +439,9 @@ impl View for Panel {
                     "chevron.right"
                 },
                 if left {
-                    "previous season"
+                    "Previous Season"
                 } else {
-                    "next season"
+                    "Next Season"
                 },
             )
             .on_click(move |s: &mut Panel, _, cx| {
@@ -463,10 +465,10 @@ impl View for Panel {
             ))
             .child(at(
                 text(format!(
-                    "{}  ·  kō {}{}",
+                    "{}  ·  Kō {}{}",
                     meta[1],
                     meta[2],
-                    if self.sampling { "  ·  preview" } else { "" }
+                    if self.sampling { "  ·  Preview" } else { "" }
                 ))
                 .size(12)
                 .font(sans)
@@ -534,7 +536,7 @@ impl View for Panel {
                             .gap(6)
                             .pr(2)
                             .child(sf("slider.horizontal.3", 14.))
-                            .child(label("paint", ACTION_TEXT)),
+                            .child(label("Paint", ACTION_TEXT)),
                     )
                     .key("paint")
                     .ax(Role::Button)
@@ -554,6 +556,7 @@ impl View for Panel {
                             .child(sf("chevron.down", 9.)),
                     ),
                     "weather",
+                    "Weather",
                     &WEATHER,
                     r.sky as usize,
                     |s, i| {
@@ -585,7 +588,7 @@ impl View for Panel {
         let cancel = self.cancel_button.reveal(cx);
         if cancel > 0. {
             root = root.child(at(
-                tool(label("cancel", 12.).color(sub), "cancel")
+                tool(label("Cancel", 12.).color(sub), "cancel")
                     .opacity(cancel)
                     .key("cancel")
                     .w(51)
@@ -609,7 +612,7 @@ impl View for Panel {
                     .gap(8)
                     .items_center()
                     .child(label(&self.notice_text, 12.).w(300))
-                    .child(icon("xmark", "dismiss").on_click(|s: &mut Panel, _, cx| s.dismiss(cx))),
+                    .child(icon("xmark", "Dismiss").on_click(|s: &mut Panel, _, cx| s.dismiss(cx))),
                 17.,
                 content_height,
             ));
@@ -626,10 +629,10 @@ impl View for Panel {
                 .clip()
                 .opacity(reveal)
                 .child(at(row().w(342).h(0.6).bg(line), 17., 0.))
-                .child(at(label("paint", 13.), 17., 13.))
+                .child(at(label("Paint", 13.), 17., 13.))
                 .child(at(
                     interactive(
-                        pill(row().w(51).child(label("done", 12.)), 26., dark),
+                        pill(row().w(51).child(label("Done", 12.)), 26., dark),
                         "done",
                     )
                     .opacity(tone("done", 1., 0.9, 0.75))
@@ -638,7 +641,7 @@ impl View for Panel {
                     8.,
                 ))
                 .child(at(
-                    interactive(label("↺   reset", 12.), "reset")
+                    interactive(label("↺   Reset", 12.), "reset")
                         .opacity(tone("reset", 1., 0.8, 0.65))
                         .on_click(|s: &mut Panel, _, cx| {
                             s.req.levels = START.levels;
@@ -647,7 +650,7 @@ impl View for Panel {
                     250.,
                     14.,
                 ));
-            for (i, k) in KNOBS.iter().enumerate() {
+            for (i, (_, title)) in KNOBS.iter().enumerate() {
                 let y = 41. + 26. * i as f32;
                 // Fade the glass and its label together once both clear the moving edge.
                 let bottom = y + 17.;
@@ -658,7 +661,7 @@ impl View for Panel {
                     ease_in_out((drawer_height - bottom) / (DRAWER_HEIGHT - bottom).min(52.));
                 drawer = drawer
                     .child(at(
-                        text(k)
+                        text(title)
                             .size(12)
                             .font(Font::postscript("OpenRunde-Regular"))
                             .color(ink)

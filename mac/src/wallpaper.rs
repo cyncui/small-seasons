@@ -74,17 +74,17 @@ impl Panel {
 
     pub fn action(&self) -> (&'static str, &'static str) {
         if self.wallpaper.busy {
-            ("hourglass", "painting…")
+            ("hourglass", "Painting…")
         } else if self.sampling {
-            ("clock.arrow.circlepath", "reset preview")
+            ("clock.arrow.circlepath", "Reset Preview")
         } else if self.wallpaper.saved.is_none() {
-            ("display", "set wallpaper")
+            ("display", "Set Wallpaper")
         } else if self.edited() {
-            ("display", "apply changes")
+            ("display", "Apply Changes")
         } else if self.wallpaper.paused {
-            ("play", "resume updates")
+            ("play", "Resume Updates")
         } else {
-            ("pause", "pause updates")
+            ("pause", "Pause Updates")
         }
     }
 
@@ -119,13 +119,13 @@ impl Panel {
         let mut menu = Menu::new("Small Seasons");
         if self.wallpaper.restorable && !self.wallpaper.busy && !cx.is_headless() {
             menu = menu
-                .action("restore previous wallpaper", |s: &mut Panel, _, cx| {
+                .action("Restore Previous Wallpaper", |s: &mut Panel, _, cx| {
                     unsafe { ss_restore() }
                     s.sync(cx);
                 })
                 .separator();
         }
-        menu = menu.action("quit Small Seasons", |_: &mut Panel, _, cx| cx.quit());
+        menu = menu.action("Quit Small Seasons", |_: &mut Panel, _, cx| cx.quit());
         cx.context_menu(menu);
     }
 
